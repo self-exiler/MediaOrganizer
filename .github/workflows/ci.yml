@@ -35,7 +35,7 @@ jobs:
         run: |
           dotnet workload install android
           if ($LASTEXITCODE -ne 0) { throw "Android 工作负载安装失败" }
-          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" "platforms;android-37" "build-tools;37.0.0"
+          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" "platforms;android-37.0" "build-tools;37.0.0"
 
       
       
