@@ -5,7 +5,7 @@ using MediaOrganizer.Shared.ViewModels;
 
 namespace MediaOrganizer.Android;
 
-/// <summary>VM → View 解析：与桌面端同为显式静态登记表，避免反射解析被裁剪（走查 #19）。</summary>
+
 public sealed class ViewLocator : IDataTemplate
 {
     private static readonly Dictionary<Type, Func<Control>> Views = new()

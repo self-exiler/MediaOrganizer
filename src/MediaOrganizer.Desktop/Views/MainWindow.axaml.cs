@@ -10,7 +10,7 @@ public partial class MainWindow : Window
         InitializeComponent();
     }
 
-    /// <summary>应用配置中的窗口尺寸（FR-8.4；"WxH" 格式，解析失败用默认）。</summary>
+    
     public void ApplyWindowSize(AppConfig config)
     {
         if (string.IsNullOrWhiteSpace(config.General.WindowSize)) return;

@@ -13,21 +13,21 @@ namespace MediaOrganizer.Desktop.ViewModels;
 
 public sealed record RegexTestItem(string Sample, bool Matched, string Result);
 
-/// <summary>魔术工具：样本加载（失败文件/源目录/JSON）→ 指纹与字符着色 → 圈选标记生成正则 / 多变体生成 → 实时测试 → 保存（FR-7）。</summary>
+
 public partial class MagicToolsViewModel : ViewModelBase
 {
     private readonly List<PatternDefinition> _patterns;
     private readonly AppState _state;
-    // 最近一次内存分析结果：「从失败文件载入」直接读取，analysis-result.json 已废弃
+    
     private AnalysisResult? _lastResult;
 
     public ObservableCollection<string> Samples { get; } = [];
     public ObservableCollection<RegexTestItem> TestResults { get; } = [];
 
-    /// <summary>当前选中样本的字符着色单元（FR-7.2）。</summary>
+    
     public ObservableCollection<MarkableCharVM> CharCells { get; } = [];
 
-    /// <summary>时间戳长度选项（与参考实现 magic_tools.py 一致：10/13/16）。</summary>
+    
     public int[] TimestampLengthOptions { get; } = [10, 13, 16];
 
     [ObservableProperty]
@@ -51,15 +51,15 @@ public partial class MagicToolsViewModel : ViewModelBase
     [ObservableProperty]
     private MarkableCharVM? _selectedChar;
 
-    /// <summary>时间戳长度：标记时间戳时自动选中该长度的连续数字。</summary>
+    
     [ObservableProperty]
     private int _timestampLength = 13;
 
-    /// <summary>当前标记模式（对应 Python selection_mode）：null=未进入标记模式，点击角色按钮后进入，点击字符时按此角色标记并扩展范围。</summary>
+    
     [ObservableProperty]
     private MarkRole? _currentRole;
 
-    /// <summary>「生成的正则」展示：模式 / 映射 / 解析三行（对应原型步骤 ②）。</summary>
+    
     [ObservableProperty]
     private string _regexInfo = "";
 
@@ -69,7 +69,7 @@ public partial class MagicToolsViewModel : ViewModelBase
         _patterns = state.Patterns;
     }
 
-    // ---- 样本加载（FR-7.1）----
+    
 
     public void LoadSamples(IEnumerable<string> names)
     {
@@ -80,8 +80,8 @@ public partial class MagicToolsViewModel : ViewModelBase
         if (!string.IsNullOrEmpty(SelectedSample)) TestRegex();
     }
 
-    /// <summary>从源目录加载前 100 个文件名字样（FR-7.1）。
-    /// 必须无参：带默认值的 int 参数经命令绑定传入 null 会让 RelayCommand.CanExecute 恒 false（按钮永久禁用）。</summary>
+    
+    
     [RelayCommand]
     private void LoadFromSourceDir()
     {
@@ -102,7 +102,7 @@ public partial class MagicToolsViewModel : ViewModelBase
         SaveHint = $"已从源目录载入 {names.Length} 个文件名样本";
     }
 
-    /// <summary>从分析结果（成功或失败）载入文件名字样（FR-7.1）。</summary>
+    
     public void LoadFromAnalysisResult(AnalysisResult? result, int max = 100)
     {
         _lastResult = result;
@@ -119,8 +119,8 @@ public partial class MagicToolsViewModel : ViewModelBase
         SaveHint = $"已从分析结果载入 {names.Length} 个文件名样本";
     }
 
-    /// <summary>从失败文件载入（原型「从失败文件载入」）：直接取内存中最近一次分析结果，
-    /// analysis-result.json 落盘已废弃。</summary>
+    
+    
     [RelayCommand]
     private void LoadFromFailedFiles()
     {
@@ -142,7 +142,7 @@ public partial class MagicToolsViewModel : ViewModelBase
         SaveHint = $"已从失败文件载入 {names.Length} 个文件名样本";
     }
 
-    /// <summary>手动选择 JSON 文件加载样本（参考实现 magic_tools.py）。</summary>
+    
     [RelayCommand]
     private async Task BrowseJsonFile()
     {
@@ -192,7 +192,7 @@ public partial class MagicToolsViewModel : ViewModelBase
 
         bool IsMediaFile(string? name) => name is not null && mediaExts.Contains(Path.GetExtension(name));
 
-        // 手动选择的 JSON 支持顶层字符串数组（文件名清单）；analysis-result.json 结构随落盘一并废弃
+        
         string json;
         try { json = await File.ReadAllTextAsync(path); }
         catch { return []; }
@@ -210,17 +210,17 @@ public partial class MagicToolsViewModel : ViewModelBase
                     .ToArray();
             }
         }
-        // 兜底分支：非字符串数组时返回空样本列表（不视为错误）
-        catch { /* 解析失败不阻断流程 */ }
+        
+        catch {  }
 
         return [];
     }
 
-    // ---- 字符着色与圈选（FR-7.2/7.3）----
+    
 
     partial void OnSelectedSampleChanged(string value)
     {
-        // 与参考实现 magic_tools.py 一致：指纹/字符分解均基于不含扩展名的主文件名
+        
         var nameWithoutExt = Path.GetFileNameWithoutExtension(value);
         Fingerprint = string.IsNullOrEmpty(value) ? "" : StructureFingerprint.Compute(nameWithoutExt);
         RebuildCharCells(value);
@@ -232,7 +232,7 @@ public partial class MagicToolsViewModel : ViewModelBase
         foreach (var c in CharCells) c.IsSelected = ReferenceEquals(c, value);
     }
 
-    /// <summary>chips 快速标记：设置当前标记角色（对应 Python selection_mode）。设好后点击字符即可标记并扩展范围。</summary>
+    
     [RelayCommand]
     private void SetRole(string roleName)
     {
@@ -250,14 +250,14 @@ public partial class MagicToolsViewModel : ViewModelBase
             _ => MarkRole.None
         };
 
-        // 时间戳：若已选中字符，立即按 TimestampLength 自动选中连续数字（与参考实现一致）。
+        
         if (role == MarkRole.Timestamp && SelectedChar is not null)
         {
             AutoRangeTimestamp(SelectedChar);
             return;
         }
 
-        // 再次点击同一角色 → 退出标记模式
+        
         if (CurrentRole == role)
         {
             CurrentRole = null;
@@ -271,7 +271,7 @@ public partial class MagicToolsViewModel : ViewModelBase
             : $"已进入「{roleName}」标记模式，点击字符标记（可连续点击多个字符扩展范围），再次点击「{roleName}」退出";
     }
 
-    /// <summary>时间戳自动选段：从指定字符起向后取 TimestampLength 位连续数字。</summary>
+    
     private void AutoRangeTimestamp(MarkableCharVM cell)
     {
         var start = CharCells.IndexOf(cell);
@@ -301,7 +301,7 @@ public partial class MagicToolsViewModel : ViewModelBase
     private void RebuildCharCells(string fileName)
     {
         CharCells.Clear();
-        // 与参考实现 magic_tools.py 一致：字符分解不含扩展名
+        
         var nameWithoutExt = Path.GetFileNameWithoutExtension(fileName);
         foreach (var cell in PatternInferrer.ToCharCells(nameWithoutExt))
             CharCells.Add(new MarkableCharVM(cell.Char, cell.Role));
@@ -309,7 +309,7 @@ public partial class MagicToolsViewModel : ViewModelBase
         CurrentRole = null;
     }
 
-    /// <summary>点击字符：若处于标记模式（CurrentRole 已设置），则按角色标记并扩展范围；否则仅选中该字符。</summary>
+    
     [RelayCommand]
     private void SelectChar(MarkableCharVM cell)
     {
@@ -318,10 +318,10 @@ public partial class MagicToolsViewModel : ViewModelBase
 
         SelectedChar = cell;
 
-        // 未进入标记模式：仅选中供显示
+        
         if (CurrentRole is null) return;
 
-        // 时间戳：自动选段
+        
         if (CurrentRole == MarkRole.Timestamp)
         {
             AutoRangeTimestamp(cell);
@@ -330,17 +330,17 @@ public partial class MagicToolsViewModel : ViewModelBase
 
         var role = CurrentRole.Value;
 
-        // 冲突检查：该字符已被标记为其他角色
+        
         if (cell.Role != MarkRole.None && cell.Role != role)
         {
             SaveHint = $"位置 {index} 已标记为「{cell.Role.Label()}」，请先清除标记";
             return;
         }
 
-        // 标记当前字符
+        
         cell.Role = role;
 
-        // 扩展范围：找到所有同角色字符，填充区间内未标记的间隙（对应 Python _handle_date_part_selection 的范围合并）
+        
         var min = CharCells.Select((c, i) => (c, i)).Where(x => x.c.Role == role).Min(x => x.i);
         var max = CharCells.Select((c, i) => (c, i)).Where(x => x.c.Role == role).Max(x => x.i);
         for (var i = min; i <= max; i++)
@@ -376,20 +376,20 @@ public partial class MagicToolsViewModel : ViewModelBase
     private void GenerateVariants()
     {
         if (Samples.Count == 0) { SaveHint = "请先载入样本"; return; }
-        // 与测试/运行时口径统一：按不含扩展名的主文件名生成，否则正则会含字面 \.jpg 而永不命中
+        
         var nameOnlySamples = Samples.Select(s => Path.GetFileNameWithoutExtension(s) ?? s).ToArray();
         RegexText = PatternInferrer.GenerateVariantRegex(nameOnlySamples);
         SaveHint = $"已按 {Samples.Count} 个样本生成多变体正则；点「测试」验证覆盖";
         TestRegex();
     }
 
-    // ---- 实时测试（FR-7.5）----
+    
 
     private CancellationTokenSource? _testDebounceCts;
 
     partial void OnRegexTextChanged(string value)
     {
-        // 150ms 防抖：逐键入时避免 UI 线程反复跑 100 样本 × 正则推理
+        
         _testDebounceCts?.Cancel();
         _testDebounceCts = new CancellationTokenSource();
         var token = _testDebounceCts.Token;
@@ -415,7 +415,7 @@ public partial class MagicToolsViewModel : ViewModelBase
             return;
         }
 
-        // 与参考实现 magic_tools.py 一致：测试/推断均基于不含扩展名的主文件名
+        
         var nameOnlySamples = Samples.Select(s => Path.GetFileNameWithoutExtension(s) ?? s).ToArray();
 
         var pattern = PatternInferrer.Infer(RegexText, nameOnlySamples);
@@ -429,14 +429,14 @@ public partial class MagicToolsViewModel : ViewModelBase
         foreach (var sample in Samples)
         {
             var nameWithoutExt = Path.GetFileNameWithoutExtension(sample);
-            // 魔术工具实时测试用不缓存、不编译提取，避免逐键入字符泄漏 Compiled 正则
+            
             var date = PatternEngine.TryExtract(nameWithoutExt, pattern, cache: false);
             TestResults.Add(new RegexTestItem(sample, date is not null,
                 date is { } d ? d.ToString("yyyy-MM-dd HH:mm:ss") : "未命中"));
         }
         SaveHint = TestResults.Any(t => t.Matched) ? "测试通过，可保存" : "";
 
-        // 「生成的正则」面板：模式 / 映射 / 首个命中样本的解析
+        
         var sb = new System.Text.StringBuilder();
         sb.AppendLine($"模式   {pattern.Pattern}");
         if (pattern.TimestampLength is { } len)
@@ -448,7 +448,7 @@ public partial class MagicToolsViewModel : ViewModelBase
         RegexInfo = sb.ToString();
     }
 
-    // ---- 保存（FR-7.6）----
+    
 
     [RelayCommand]
     private void SavePattern()
@@ -486,12 +486,12 @@ public partial class MagicToolsViewModel : ViewModelBase
             Weight = 1.0,
             Builtin = false
         });
-        _state.SavePatterns(); // SavePatterns 自带 Changed + ChainChanged（工作台重建提取链）
+        _state.SavePatterns(); 
         SaveHint = $"已保存「{PatternName}」到 patterns.json";
     }
 }
 
-/// <summary>可圈选的字符单元：点击循环切换标记角色（FR-7.2 着色 / FR-7.3 圈选）。</summary>
+
 public partial class MarkableCharVM : ObservableObject
 {
     public MarkableCharVM(char ch, MarkRole role)
@@ -527,7 +527,7 @@ public partial class MarkableCharVM : ObservableObject
     partial void OnRoleChanged(MarkRole value)
     {
         OnPropertyChanged(nameof(Brush));
-        OnPropertyChanged(nameof(Tooltip)); // Tooltip 也依赖 Role，不通知则标记后提示文本不刷新
+        OnPropertyChanged(nameof(Tooltip)); 
     }
 
     public void ResetRole() => Role = MarkRole.None;

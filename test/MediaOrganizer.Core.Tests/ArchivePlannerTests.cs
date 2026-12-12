@@ -37,7 +37,7 @@ public class ArchivePlannerTests
     [Fact]
     public void 未来日期进入FutureDate()
     {
-        // 2026-08-08 + 缓冲 1 天 = 08-09；08-11 超出 → 归入 FutureDate/
+        
         var file = new ParsedFile(
             new MediaFile(@"C:\src\f.jpg", 10, "jpg"),
             new DateTimeOffset(2026, 8, 11, 0, 0, 0, TimeSpan.Zero), "Exif");
@@ -49,7 +49,7 @@ public class ArchivePlannerTests
     [Fact]
     public void 缓冲内未来日期不进FutureDate()
     {
-        // 08-09 ≤ 08-08 + 1 天缓冲 → 正常归档，不进 FutureDate/
+        
         var file = new ParsedFile(
             new MediaFile(@"C:\src\g.jpg", 10, "jpg"),
             new DateTimeOffset(2026, 8, 9, 0, 0, 0, TimeSpan.Zero), "Exif");

@@ -11,12 +11,12 @@
                     <StackPanel Spacing="10">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Text="分析报告" FontSize="{StaticResource FontSizeTitle}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            <!-- 元信息占星号列自适应宽度（硬编码 MaxWidth 修复，审查报告2 M7） -->
+                            
                             <TextBlock Grid.Column="1" Text="{Binding ReportMeta}" FontSize="{StaticResource FontSizeSecondary}"
                                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
                                        VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
                         </Grid>
-                        <!-- 可选中复制（审查报告2 M5），正文字号提到 14 -->
+                        
                         <SelectableTextBlock Text="{Binding ReportText}" FontSize="{StaticResource FontSizeBody}" LineHeight="22"
                                              Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" TextWrapping="Wrap"/>
                     </StackPanel>
@@ -27,7 +27,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- 底部操作栏：复制文本（审查报告3 次要）/ 另存为（SAF CREATE_DOCUMENT）/ 系统分享 -->
+        
         <Border Grid.Row="1" Background="{DynamicResource SystemControlBackgroundAltHighBrush}" Padding="16,12"
                 BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0">
             <Grid ColumnDefinitions="*,8,*,8,*">

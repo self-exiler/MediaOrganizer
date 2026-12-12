@@ -7,10 +7,10 @@ using MediaOrganizer.Shared.ViewModels;
 
 namespace MediaOrganizer.Shared.Tests;
 
-/// <summary>
-/// Shared VM 层的回归测试（走查 #13）：此前 test/ 只引用 Core，
-/// 输出目标写坏、并发搬运、勾选计数这些竞态全靠真机发现。
-/// </summary>
+
+
+
+
 public sealed class FailedFilesViewModelTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "mo-shared-" + Guid.NewGuid().ToString("N"));
@@ -20,9 +20,9 @@ public sealed class FailedFilesViewModelTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
     }
 
-    private FailedFilesViewModel CreateVM(IConfirmDialog? confirm = null)
+    private FailedFilesViewModel CreateVM(IConfirmDialog? confirm = null, AppConfig? config = null)
     {
-        var state = new AppState(new AppConfig(), [],
+        var state = new AppState(config ?? new AppConfig(), [],
             Path.Combine(_dir, "config.json"), Path.Combine(_dir, "patterns.json"));
         return new FailedFilesViewModel(state, new AppLogger(),
             confirm ?? new ImmediateConfirm(), new NoOpOpener());
@@ -65,17 +65,21 @@ public sealed class FailedFilesViewModelTests : IDisposable
     public async Task MoveToPending_确认等待期间已置忙碌()
     {
         var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var vm = CreateVM(new BlockingConfirm(gate));
+        var config = new AppConfig();
+        var vm = CreateVM(new BlockingConfirm(gate), config);
         vm.Refresh(Result("a.jpg"));
-        vm.PendingDir = _dir;
+        config.Paths.PendingDir = _dir; 
 
         var task = vm.MoveToPendingCommand.ExecuteAsync(null);
-        // 守卫必须在 await 确认弹窗之前置位，否则等待期间按钮可重复点击（走查 #7）
+        
         Assert.True(vm.IsMoving);
 
-        gate.SetResult(false); // 取消确认
+        config.Paths.PendingDir = Path.Combine(_dir, "other");
+        gate.SetResult(true);
         await task;
         Assert.False(vm.IsMoving);
+        Assert.Contains("重新确认", vm.MoveHint);
+        Assert.Single(vm.Items);
     }
 
     private sealed class ImmediateConfirm : IConfirmDialog

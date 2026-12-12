@@ -8,7 +8,7 @@
     <ScrollViewer>
         <StackPanel Spacing="14" Margin="24,20">
 
-            <!-- 页头 -->
+            
             <DockPanel LastChildFill="False">
                 <StackPanel>
                     <TextBlock Classes="h1" Text="整理工作台"/>
@@ -16,7 +16,7 @@
                 </StackPanel>
             </DockPanel>
 
-            <!-- 目录与扫描 -->
+            
             <Border Classes="card">
                 <StackPanel Spacing="10">
                     <TextBlock Classes="h2" Text="目录"/>
@@ -30,7 +30,7 @@
                                   SelectedIndex="{Binding OutputTargetIndex}"/>
                         <TextBlock Grid.Row="1" Grid.Column="2" Text="网络位置仅支持复制" Classes="muted" FontSize="11"
                                    VerticalAlignment="Center" HorizontalAlignment="Right"
-                                   IsVisible="{Binding !IsMoveAllowed}"/>
+                                   IsVisible="{Binding !IsLocalTarget}"/>
 
                         <TextBlock Grid.Row="2" Grid.Column="0" Text="输出目录" VerticalAlignment="Center" Classes="muted"/>
                         <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding OutputDir, UpdateSourceTrigger=LostFocus}" PlaceholderText="按日期归档的目标文件夹（本地路径）"
@@ -51,7 +51,7 @@
                 </StackPanel>
             </Border>
 
-            <!-- 统计 -->
+            
             <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
                 <Border Classes="stat">
                     <StackPanel>
@@ -79,7 +79,7 @@
                 </Border>
             </Grid>
 
-            <!-- 整理计划与执行 -->
+            
             <Border Classes="card">
                 <StackPanel Spacing="12">
                     <TextBlock Classes="h2" Text="整理计划"/>
@@ -88,7 +88,7 @@
                         <StackPanel Spacing="5">
                             <TextBlock Text="操作类型" Classes="muted" FontSize="12"/>
                             <ComboBox ItemsSource="{Binding OperationOptions}" SelectedIndex="{Binding OperationIndex}"
-                                      IsEnabled="{Binding IsMoveAllowed}"/>
+                                      IsEnabled="{Binding IsLocalTarget}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="5">
                             <TextBlock Text="同名文件" Classes="muted" FontSize="12"/>

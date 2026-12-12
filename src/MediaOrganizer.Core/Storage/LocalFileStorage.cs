@@ -3,20 +3,22 @@ using MediaOrganizer.Core.Sources;
 
 namespace MediaOrganizer.Core.Storage;
 
-/// <summary>本地文件系统存储。</summary>
-public class LocalFileStorage(string rootPath) : IFileStorage
+
+public sealed class LocalFileStorage(string rootPath) : IFileStorage
 {
-    protected readonly string Root = string.IsNullOrWhiteSpace(rootPath)
+    private readonly string Root = string.IsNullOrWhiteSpace(rootPath)
         ? throw new ArgumentException("rootPath cannot be null or empty.", nameof(rootPath))
         : Path.GetFullPath(rootPath);
 
-    protected string Resolve(string relativePath)
+    public bool AllowsSourceDeletion => true;
+
+    internal string Resolve(string relativePath)
     {
         var rel = relativePath.Replace('/', Path.DirectorySeparatorChar);
         var full = Path.GetFullPath(Path.Combine(Root, rel));
-        // 防路径穿越：相对路径含 ".." 段时不允许逃出根目录（文件名来自扫描结果，属不可信输入）。
-        // 不能用 TrimEndingDirectorySeparator(Root) + '\\' 拼前缀：盘符根（D:\）不会被去掉尾分隔符，
-        // 拼出 "D:\\" 后所有合法路径都会被误判越界（2026-11-04 走查 #2，已实跑验证）。
+        
+        
+        
         var relative = Path.GetRelativePath(Root, full);
         if (relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
             || Path.IsPathRooted(relative))
@@ -24,16 +26,16 @@ public class LocalFileStorage(string rootPath) : IFileStorage
         return full;
     }
 
-    public virtual Task<bool> ExistsAsync(string relativePath, CancellationToken ct = default)
+    public Task<bool> ExistsAsync(string relativePath, CancellationToken ct = default)
         => Task.FromResult(File.Exists(Resolve(relativePath)));
 
-    public virtual Task CreateDirectoryAsync(string relativePath, CancellationToken ct = default)
+    public Task CreateDirectoryAsync(string relativePath, CancellationToken ct = default)
     {
         Directory.CreateDirectory(Resolve(relativePath));
         return Task.CompletedTask;
     }
 
-    public virtual async Task<long> CopyFromAsync(IMediaSource source, string relativeTarget, IProgress<long>? progress = null, CancellationToken ct = default)
+    public async Task<long> CopyFromAsync(IMediaSource source, string relativeTarget, IProgress<long>? progress = null, CancellationToken ct = default)
     {
         var target = Resolve(relativeTarget);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -59,31 +61,32 @@ public class LocalFileStorage(string rootPath) : IFileStorage
         }
     }
 
-    public virtual Task DeleteAsync(string relativePath, CancellationToken ct = default)
+    public Task DeleteAsync(string relativePath, CancellationToken ct = default)
     {
         var path = Resolve(relativePath);
         if (File.Exists(path)) File.Delete(path);
         return Task.CompletedTask;
     }
 
-    public virtual Task MoveAsync(string relativeFrom, string relativeTo, CancellationToken ct = default)
+    public Task MoveAsync(string relativeFrom, string relativeTo, bool overwrite, CancellationToken ct = default)
     {
         var from = Resolve(relativeFrom);
         var to = Resolve(relativeTo);
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-        // 原子覆盖：旧写法「先删后移」在 Move 抛异常时新旧俱失（2026-11-04 走查 #1）
-        File.Move(from, to, overwrite: true);
+        
+        ct.ThrowIfCancellationRequested();
+        File.Move(from, to, overwrite);
         return Task.CompletedTask;
     }
 
-    public virtual Task SetModifiedUtcAsync(string relativePath, DateTime utc, CancellationToken ct = default)
+    public Task SetModifiedUtcAsync(string relativePath, DateTime utc, CancellationToken ct = default)
     {
         File.SetLastWriteTimeUtc(Resolve(relativePath), utc);
         return Task.CompletedTask;
     }
 
-    /// <summary>本地存储无可释放资源（实现 IFileStorage 的 IDisposable 契约）。</summary>
-    public virtual void Dispose()
+    
+    public void Dispose()
     {
     }
 }

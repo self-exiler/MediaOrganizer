@@ -14,7 +14,7 @@
 
     <DockPanel>
 
-        <!-- 底部状态栏：聚合当前页面操作反馈 -->
+        
         <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource SystemControlBackgroundBaseLowBrush}" BorderThickness="0,1,0,0">
             <DockPanel Margin="14,5" LastChildFill="False">
                 <TextBlock Text="{Binding StatusMessage}" Classes="muted" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -27,7 +27,7 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- 左侧导航 -->
+            
             <Border Grid.Column="0" BorderBrush="{DynamicResource SystemControlBackgroundBaseLowBrush}" BorderThickness="0,0,1,0"
                     Background="{DynamicResource SystemControlBackgroundBaseLowBrush}">
                 <DockPanel Margin="8">
@@ -60,7 +60,7 @@
                 </DockPanel>
             </Border>
 
-            <!-- 内容区：ViewLocator 按 ViewModel 解析视图 -->
+            
             <ContentControl Grid.Column="1" Content="{Binding SelectedNav.ViewModel}"
                             Background="{DynamicResource SystemControlBackgroundAltMediumLowBrush}"/>
         </Grid>

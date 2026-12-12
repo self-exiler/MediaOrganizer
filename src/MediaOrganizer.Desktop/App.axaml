@@ -11,7 +11,7 @@
     <Application.Styles>
         <FluentTheme />
 
-        <!-- 卡片 -->
+        
         <Style Selector="Border.card">
             <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}"/>
@@ -20,7 +20,7 @@
             <Setter Property="Padding" Value="16"/>
         </Style>
 
-        <!-- 统计迷你卡片 -->
+        
         <Style Selector="Border.stat">
             <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}"/>
@@ -29,20 +29,20 @@
             <Setter Property="Padding" Value="14,12"/>
         </Style>
 
-        <!-- 徽标/标签 -->
+        
         <Style Selector="Border.chip">
             <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}"/>
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="8,3"/>
         </Style>
 
-        <!-- 魔术工具：字符选中态 -->
+        
         <Style Selector="Button.sel">
             <Setter Property="Background" Value="#260067C0"/>
             <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundAccentBrush}"/>
         </Style>
 
-        <!-- 魔术工具：标记 chips -->
+        
         <Style Selector="Button.chip-btn">
             <Setter Property="Padding" Value="9,3"/>
             <Setter Property="FontSize" Value="11"/>
@@ -55,7 +55,7 @@
             <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundAccentBrush}"/>
         </Style>
 
-        <!-- 文本层级 -->
+        
         <Style Selector="TextBlock.h1">
             <Setter Property="FontSize" Value="20"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -73,7 +73,7 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
-        <!-- 强调按钮 -->
+        
         <Style Selector="Button.accent">
             <Setter Property="Background" Value="#0067C0"/>
             <Setter Property="Foreground" Value="White"/>
@@ -87,7 +87,7 @@
             <Setter Property="Background" Value="#005A9E"/>
         </Style>
 
-        <!-- 危险操作按钮 -->
+        
         <Style Selector="Button.danger">
             <Setter Property="Foreground" Value="#C42B1C"/>
             <Setter Property="CornerRadius" Value="5"/>
@@ -98,12 +98,12 @@
             <Setter Property="Foreground" Value="White"/>
         </Style>
 
-        <!-- 进度条 -->
+        
         <Style Selector="ProgressBar">
             <Setter Property="Height" Value="6"/>
         </Style>
 
-        <!-- 分隔条 -->
+        
         <Style Selector="GridSplitter">
             <Setter Property="Background" Value="Transparent"/>
         </Style>

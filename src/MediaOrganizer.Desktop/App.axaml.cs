@@ -25,6 +25,7 @@ public partial class App : Application
             window.ApplyWindowSize(vm.Config);
             MainWindow = window;
             desktop.MainWindow = window;
+            desktop.Exit += (_, _) => vm.Settings.FlushPendingConfig();
         }
 
         base.OnFrameworkInitializationCompleted();

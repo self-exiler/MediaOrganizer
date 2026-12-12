@@ -8,10 +8,10 @@ using MediaOrganizer.Core.Security;
 
 namespace MediaOrganizer.Android.Platforms;
 
-/// <summary>
-/// Android Keystore 凭据加密（FR-A10）：AES-256-GCM，密钥由 Keystore 生成且不可导出（硬件 backed，设备绑定）。
-/// 存储格式 KS:base64(IV ‖ 密文)，与 CredentialCrypto 的 DPAPI:/B64: 前缀约定并存。
-/// </summary>
+
+
+
+
 public sealed class AndroidCredentialCrypto : ICredentialCrypto
 {
     private const string KeyAlias = "mediaorganizer_master";
@@ -20,14 +20,14 @@ public sealed class AndroidCredentialCrypto : ICredentialCrypto
 
     public string Encrypt(string plain)
     {
-        if (string.IsNullOrEmpty(plain)) return "";
         try
         {
             var cipher = Cipher.GetInstance(Transformation)!;
             cipher.Init(CipherMode.EncryptMode, GetOrCreateKey());
             var cipherText = cipher.DoFinal(Encoding.UTF8.GetBytes(plain));
             var iv = cipher.GetIV();
-            if (cipherText is null || iv is null) return ""; // 加密失败宁可不存凭据，不明文落盘
+            if (cipherText is null || iv?.Length != GcmIvLength)
+                throw new System.Security.Cryptography.CryptographicException("Keystore 未返回有效密文或 IV");
             var buf = new byte[iv.Length + cipherText.Length];
             Buffer.BlockCopy(iv, 0, buf, 0, iv.Length);
             Buffer.BlockCopy(cipherText, 0, buf, iv.Length, cipherText.Length);
@@ -35,17 +35,16 @@ public sealed class AndroidCredentialCrypto : ICredentialCrypto
         }
         catch (Exception ex)
         {
-            // 加密失败抛异常由调用方提示
-            // 同时满足 FR-A10.4：宁可不保存凭据，也不明文落盘。
+            
+            
             throw new System.Security.Cryptography.CryptographicException("Keystore 加密失败，无法安全存储凭据", ex);
         }
     }
 
     public string Decrypt(string stored)
     {
-        if (string.IsNullOrEmpty(stored)) return "";
         if (!stored.StartsWith(CredentialCrypto.KeystorePrefix, StringComparison.Ordinal))
-            return stored; // 兼容旧明文/其他前缀：交给上层按原值处理
+            throw new System.Security.Cryptography.CryptographicException("此密码属于其他平台，请重新输入");
 
         try
         {
@@ -53,12 +52,13 @@ public sealed class AndroidCredentialCrypto : ICredentialCrypto
             var spec = new GCMParameterSpec(128, buf, 0, GcmIvLength);
             var cipher = Cipher.GetInstance(Transformation)!;
             cipher.Init(CipherMode.DecryptMode, GetOrCreateKey(), spec);
-            var plain = cipher.DoFinal(buf, GcmIvLength, buf.Length - GcmIvLength) ?? [];
+            var plain = cipher.DoFinal(buf, GcmIvLength, buf.Length - GcmIvLength)
+                ?? throw new System.Security.Cryptography.CryptographicException("Keystore 未返回明文");
             return Encoding.UTF8.GetString(plain);
         }
-        catch
+        catch (Exception ex)
         {
-            return "";
+            throw new System.Security.Cryptography.CryptographicException("无法解密已保存的密码，请重新输入", ex);
         }
     }
 

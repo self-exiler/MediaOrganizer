@@ -6,10 +6,10 @@ using WebDAVClient.Model;
 
 namespace MediaOrganizer.Core.Tests;
 
-/// <summary>
-/// 审计 4 回归：ExistsAsync 仅 404 视为不存在、其余上抛；CopyFromAsync 上传后回查实际长度自证。
-/// 用注入 IClient 假实现绕开真实 HTTP。
-/// </summary>
+
+
+
+
 public class WebDavFileStorageTests
 {
     private sealed class FakeClient : IClient
@@ -17,9 +17,9 @@ public class WebDavFileStorageTests
         public Dictionary<string, Item> Files { get; } = [];
         public List<string> CreateDirCalls { get; } = [];
         public Func<string, Item>? GetFileOverride { get; set; }
-        public long? UploadReportedLength { get; set; } // null = 如实上报流长度
+        public long? UploadReportedLength { get; set; } 
         public bool UploadStoresFile { get; set; } = true;
-        public int FailGetFileFirstN { get; set; }      // 前 N 次 GetFile 抛 HttpRequestException
+        public int FailGetFileFirstN { get; set; }      
         private int _getFileCalls;
 
         public string Server { get; set; } = "http://localhost";
@@ -60,6 +60,7 @@ public class WebDavFileStorageTests
         {
             if (!Files.TryGetValue(src, out var item))
                 throw new WebDAVException(404, "source missing");
+            if (!overwrite && Files.ContainsKey(dst)) return Task.FromResult(false);
             Files.Remove(src);
             Files[dst] = item;
             return Task.FromResult(true);
@@ -80,7 +81,7 @@ public class WebDavFileStorageTests
 
         public void Dispose() { }
 
-        // ---- 以下成员与测试无关 ----
+        
         public Task<ServerOptions> GetServerOptions(string path = "/", CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IEnumerable<Item>> List(string path = "/", int? depth = 1, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IEnumerable<Item>> List(string path, int? depth, IEnumerable<PropertyName> properties, CancellationToken ct = default) => throw new NotSupportedException();
@@ -150,7 +151,7 @@ public class WebDavFileStorageTests
     public async Task CreateDirectory_探测故障时宽容继续创建()
     {
         var client = new FakeClient { FailGetFileFirstN = 99 };
-        // 目录探测全程抛 HttpRequestException → 按不存在处理并尝试创建，不得向外抛
+        
         await Storage(client).CreateDirectoryAsync("2024/01/15");
         Assert.NotEmpty(client.CreateDirCalls);
     }
@@ -166,7 +167,7 @@ public class WebDavFileStorageTests
     [Fact]
     public async Task CopyFrom_回查长度不符抛异常()
     {
-        var client = new FakeClient { UploadReportedLength = 5 }; // 服务端只存下 5 字节
+        var client = new FakeClient { UploadReportedLength = 5 }; 
         await Assert.ThrowsAsync<IOException>(
             () => Storage(client).CopyFromAsync(new StreamSource(new byte[7]), "2024/01/15/a.jpg.mo-tmp"));
     }
@@ -174,8 +175,22 @@ public class WebDavFileStorageTests
     [Fact]
     public async Task CopyFrom_回查不到文件抛异常()
     {
-        var client = new FakeClient { UploadStoresFile = false }; // 上传「成功」但服务端无此文件
+        var client = new FakeClient { UploadStoresFile = false }; 
         await Assert.ThrowsAsync<IOException>(
             () => Storage(client).CopyFromAsync(new StreamSource(new byte[7]), "2024/01/15/a.jpg.mo-tmp"));
+    }
+
+    [Fact]
+    public async Task 提交拒绝覆盖时检查服务端返回值()
+    {
+        var client = new FakeClient();
+        client.Files["/new"] = new Item { ContentLength = 4 };
+        client.Files["/old"] = new Item { ContentLength = 2 };
+        using var storage = Storage(client);
+
+        await Assert.ThrowsAsync<IOException>(() => storage.MoveAsync("new", "old", overwrite: false));
+        Assert.Equal(2L, client.Files["/old"].ContentLength);
+        await storage.MoveAsync("new", "old", overwrite: true);
+        Assert.Equal(4L, client.Files["/old"].ContentLength);
     }
 }

@@ -7,7 +7,7 @@
              x:DataType="vm:WorkbenchViewModel">
 
     <UserControl.Styles>
-        <!-- 步骤指示状态（色值改 Fluent 主题资源，随深浅色切换） -->
+        
         <Style Selector="Border.stepCircle">
             <Setter Property="Width" Value="22"/>
             <Setter Property="Height" Value="22"/>
@@ -32,7 +32,7 @@
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <!-- 危险按钮（描边幽灵款）：补 :pressed 按压反馈（审查报告2 F3、报告3 F3） -->
+        
         <Style Selector="Button.danger">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
@@ -48,7 +48,7 @@
         <ScrollViewer Grid.Row="0">
             <StackPanel Margin="16" Spacing="12">
 
-                <!-- 步骤指示：1 选目录 → 2 分析 → 3 执行（code-behind 按 VM 状态刷新） -->
+                
                 <Grid ColumnDefinitions="Auto,*,Auto,*,Auto" Margin="8,4,8,8">
                     <StackPanel Grid.Column="0" Spacing="6" HorizontalAlignment="Center">
                         <Border x:Name="Step1Circle" Classes="stepCircle"><TextBlock Classes="stepNum" Text="1"/></Border>
@@ -66,7 +66,7 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- 目录卡片 -->
+                
                 <Border Classes="card">
                     <StackPanel Spacing="14">
                         <TextBlock Text="目录" FontSize="{StaticResource FontSizeTitle}" FontWeight="SemiBold"/>
@@ -90,13 +90,13 @@
                         <StackPanel Spacing="6">
                             <TextBlock Text="输出目标" FontSize="{StaticResource FontSizeSecondary}"
                                        Foreground="{DynamicResource SystemControlForegroundBaseMediumHighBrush}"/>
-                            <!-- 触屏选择字段（审查报告2 §2 / 报告3 §二）：替代桌面式 ComboBox，点按弹系统单选对话框 -->
+                            
                             <c:OptionPicker Title="输出目标"
                                             Options="{Binding OutputTargetOptions}"
                                             SelectedIndex="{Binding OutputTargetIndex, Mode=TwoWay}"/>
                         </StackPanel>
 
-                        <!-- 输出目录（本地目标，FR-A8.6）：SAF 选取，content: URI 由 Core 回退处理 -->
+                        
                         <StackPanel Spacing="6" IsVisible="{Binding IsLocalTarget}">
                             <TextBlock Text="输出目录（SAF）" FontSize="{StaticResource FontSizeSecondary}"
                                        Foreground="{DynamicResource SystemControlForegroundBaseMediumHighBrush}"/>
@@ -117,8 +117,8 @@
                                        IsVisible="{Binding OutputDir, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
                         </StackPanel>
 
-                        <!-- 网络目标提示（FR-A9.4）：仅复制，move 已禁用 -->
-                        <Border Classes="tip infoTip" Padding="12,10" IsVisible="{Binding !IsMoveAllowed}">
+                        
+                        <Border Classes="tip infoTip" Padding="12,10" IsVisible="{Binding !IsLocalTarget}">
                             <TextBlock Text="提示：网络目标（SMB / WebDAV）仅支持「复制」，已自动切换并禁用移动。"
                                        FontSize="{StaticResource FontSizeSecondary}" TextWrapping="Wrap"/>
                         </Border>
@@ -141,7 +141,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 执行参数卡片 -->
+                
                 <Border Classes="card">
                     <StackPanel Spacing="14">
                         <TextBlock Text="执行参数" FontSize="{StaticResource FontSizeTitle}" FontWeight="SemiBold"/>
@@ -157,7 +157,7 @@
                         <StackPanel Spacing="6">
                             <TextBlock Text="操作类型" FontSize="{StaticResource FontSizeSecondary}"
                                        Foreground="{DynamicResource SystemControlForegroundBaseMediumHighBrush}"/>
-                            <!-- 网络目标时「移动」直接从选项中滤除（原生单选不支持逐项禁用，原因见信息条，FR-A9.4） -->
+                            
                             <c:OptionPicker Title="操作类型"
                                             Options="{Binding OperationPickerOptions}"
                                             SelectedIndex="{Binding OperationIndex, Mode=TwoWay}"/>
@@ -183,13 +183,13 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 空态提示 -->
+                
                 <Border Classes="tip infoTip" Padding="12,10" IsVisible="{Binding !HasResult}">
                     <TextBlock Text="目录就绪。点击底部「开始分析」扫描源目录并提取拍摄日期；分析完成确认计划后再执行归档。"
                                FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap"/>
                 </Border>
 
-                <!-- 分析/执行进行中 -->
+                
                 <Border Classes="card" IsVisible="{Binding IsBusy}">
                     <StackPanel Spacing="10">
                         <TextBlock Text="正在处理…" FontSize="{StaticResource FontSizeTitle}" FontWeight="SemiBold"/>
@@ -209,7 +209,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 完成态：统计摘要（审查报告3 P2：改回原型的 2×2 网格，390px 宽下不再拥挤） -->
+                
                 <Border Classes="card" IsVisible="{Binding HasResult}">
                     <StackPanel Spacing="10">
                         <DockPanel>
@@ -228,7 +228,7 @@
                                     BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                                     BorderThickness="1" CornerRadius="{StaticResource RadiusS}" Padding="6">
                                 <StackPanel>
-                                    <!-- Viewbox DownOnly: 数值超宽（如 96.8%、5 位数）时整体等比缩小，避免被等宽卡片裁切 -->
+                                    
                                     <Viewbox MaxHeight="30" Stretch="Uniform" StretchDirection="DownOnly">
                                         <TextBlock Text="{Binding TotalFiles}" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
                                                    Foreground="{DynamicResource AccentBrush}"/>
@@ -275,7 +275,7 @@
                             </Border>
                         </Grid>
 
-                        <!-- 结果统计：Value=成功文件数，Maximum=总文件数（钳到 ≥1 避免 NaN） -->
+                        
                         <ProgressBar MinHeight="6" Maximum="{Binding ProgressMaximum, Mode=OneWay}"
                                      Value="{Binding SuccessFiles, Mode=OneWay}"/>
                         <TextBlock Text="{Binding SourceSummary}" FontSize="{StaticResource FontSizeSecondary}"
@@ -285,7 +285,7 @@
                             <TextBlock Text="{Binding PlanText}" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap"/>
                         </Border>
 
-                        <!-- 执行结果 / 拦截提示常驻（忙碌结束仍可见，避免"点了没反应"） -->
+                        
                         <TextBlock Text="{Binding StatusText}" FontSize="{StaticResource FontSizeSecondary}"
                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumHighBrush}" TextWrapping="Wrap"
                                    IsVisible="{Binding !IsBusy}"/>
@@ -294,8 +294,8 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- 底部固定操作栏：空态=开始分析 / 进行中=禁用 / 完成态=重新分析+执行归档。
-             ▶/↻ 字符图标换矢量 PathIcon（审查报告2 F8、报告3 F5）。 -->
+        
+
         <Border Grid.Row="1" Background="{DynamicResource SystemControlBackgroundAltHighBrush}" Padding="16,12"
                 BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0">
             <Panel MinHeight="48">

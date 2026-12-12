@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace MediaOrganizer.Core.Configuration;
 
-/// <summary>网络位置连接配置（FR-10/FR-11）。</summary>
+
 public sealed class NetworkProfile
 {
     public string Name { get; set; } = "";
@@ -10,18 +10,18 @@ public sealed class NetworkProfile
     [JsonConverter(typeof(JsonStringEnumConverter<NetworkType>))]
     public NetworkType Type { get; set; } = NetworkType.Smb;
 
-    /// <summary>SMB：UNC 路径 \\server\share；WebDAV：完整地址 https://dav.example.com/photos。</summary>
+    
     public string Address { get; set; } = "";
 
     public string Username { get; set; } = "";
 
-    /// <summary>加密存储（DPAPI:/B64:，见 CredentialCrypto）。</summary>
+    
     public string Password { get; set; } = "";
 
     public DateTimeOffset? LastVerifiedAt { get; set; }
 }
 
-/// <summary>单个提取器的启用与权重配置。</summary>
+
 public sealed class ExtractorSetting
 {
     public string Name { get; set; } = "";
@@ -29,8 +29,8 @@ public sealed class ExtractorSetting
     public double Weight { get; set; } = 1.0;
 }
 
-/// <summary>应用配置（config.json）。结构见 SRS §5.1。</summary>
-public sealed class AppConfig
+
+public sealed class AppConfig : IJsonOnDeserialized
 {
     public GeneralConfig General { get; set; } = new();
     public PathsConfig Paths { get; set; } = new();
@@ -38,6 +38,16 @@ public sealed class AppConfig
     public ExtractionConfig Extraction { get; set; } = new();
     public ExecuteConfig Execute { get; set; } = new();
     public List<NetworkProfile> NetworkProfiles { get; set; } = [];
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        
+        if (NetworkProfiles.Any(p => p is null || !Enum.IsDefined(p.Type))
+            || Extraction.Extractors.Any(item => item is null) || Scan.SupportedFormats.Any(item => item is null)
+            || !Enum.IsDefined(Execute.Operation) || !Enum.IsDefined(Execute.ExistAction)
+            || !Enum.IsDefined(Execute.ClassificationLevel))
+            throw new System.Text.Json.JsonException("配置含空条目或未知选项");
+    }
 }
 
 public sealed class GeneralConfig
@@ -52,7 +62,7 @@ public sealed class PathsConfig
     public string SourceDir { get; set; } = "";
     public string OutputDir { get; set; } = "";
 
-    /// <summary>输出目标为网络位置时，此处存 NetworkProfile.Name（空 = 本地）。</summary>
+    
     public string OutputNetworkProfile { get; set; } = "";
 
     public string PendingDir { get; set; } = "";
@@ -66,12 +76,12 @@ public sealed class ScanConfig
         "mp4", "mov", "avi", "mkv", "wmv", "flv", "webm", "m4v", "mpg", "mpeg", "3gp", "3g2"
     ];
 
-    /// <summary>扫描所有文件（忽略扩展名白名单）。FR-1.3/FR-8.3。</summary>
+    
     public bool ScanAllFiles { get; set; }
 
     public int ProgressInterval { get; set; } = 10;
 
-    /// <summary>0 = 自动（CPU 核心数）。</summary>
+    
     public int MaxDegreeOfParallelism { get; set; }
 }
 
@@ -101,6 +111,6 @@ public sealed class ExecuteConfig
 
     public bool FixMtime { get; set; }
 
-    /// <summary>文件执行并行度：0 = 自动（本地 2 / 网络 4）。</summary>
+    
     public int MaxDegreeOfParallelism { get; set; }
 }

@@ -8,20 +8,20 @@
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="24,20" RowDefinitions="Auto,Auto,*">
 
-            <!-- 页头 -->
+            
             <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,14">
                 <TextBlock Classes="h1" Text="魔术工具"/>
                 <TextBlock Classes="muted" Text="加载样本 → 查看结构指纹 → 圈选标记/编写正则 → 实时测试 → 保存到 patterns.json" TextWrapping="Wrap"/>
             </StackPanel>
 
-            <!-- 操作按钮 -->
+            
             <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
                 <Button Content="从失败文件载入" Command="{Binding LoadFromFailedFilesCommand}" Margin="0,0,10,6"/>
                 <Button Content="从源目录载入" Command="{Binding LoadFromSourceDirCommand}" Margin="0,0,10,6"/>
                 <Button Content="选择 JSON 文件" Command="{Binding BrowseJsonFileCommand}" Margin="0,0,10,6"/>
             </WrapPanel>
 
-            <!-- 样本 + 编辑测试：宽屏并排，窄屏上下堆叠（由代码behind根据宽度切换） -->
+            
             <Grid x:Name="MainGrid" Grid.Row="2">
                 <Border x:Name="SamplePanel" Classes="card">
                     <DockPanel>
@@ -66,7 +66,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <!-- 图例 -->
+                            
                             <WrapPanel Orientation="Horizontal">
                                 <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,14,4">
                                     <Border Width="10" Height="10" CornerRadius="2" Background="#E91E8C" VerticalAlignment="Center"/>
@@ -98,7 +98,7 @@
                                 </StackPanel>
                             </WrapPanel>
 
-                            <!-- 标记为：chips 行 -->
+                            
                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Top">
                                 <TextBlock Text="标记为：" Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,6"/>
                                 <Button Content="年" Classes="chip-btn" Command="{Binding SetRoleCommand}" CommandParameter="年" Margin="0,0,6,6"/>
@@ -142,7 +142,7 @@
                         <StackPanel Spacing="10">
                             <TextBlock Classes="h2" Text="③ 测试与保存"/>
 
-                            <!-- 表头 -->
+                            
                             <Grid ColumnDefinitions="1*,60,150">
                                 <TextBlock Grid.Column="0" Text="样本" FontSize="12" Classes="muted"/>
                                 <TextBlock Grid.Column="1" Text="命中" FontSize="12" Classes="muted"/>

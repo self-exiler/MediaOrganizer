@@ -7,7 +7,7 @@ namespace MediaOrganizer.Core.Analysis;
 
 public sealed record AnalysisProgress(int Processed, int Total, int Succeeded, int Failed);
 
-/// <summary>分析编排：扫描 → 并行提取 → 汇总（SRS FR-4 / FR-A4）。扫描器面向 IFileScanner 接口，Android 可注入 SAF 实现。</summary>
+
 public sealed class Analyzer
 {
     private readonly IFileScanner _scanner;
@@ -25,8 +25,8 @@ public sealed class Analyzer
 
     public async Task<AnalysisResult> AnalyzeAsync(string sourceDir, IProgress<AnalysisProgress>? progress = null, CancellationToken ct = default)
     {
-        // 扫描本身是同步阻塞（真实路径递归遍历 / SAF 每目录 Binder IPC），必须先移出 UI 线程
-        var files = await Task.Run(() => _scanner.Scan(sourceDir), ct);
+        
+        var files = await Task.Run(() => _scanner.Scan(sourceDir, ct), ct);
         var parsed = new ConcurrentQueue<ParsedFile>();
         var unparsed = new ConcurrentQueue<UnparsedFile>();
         long processed = 0;
@@ -52,14 +52,14 @@ public sealed class Analyzer
             var done = Interlocked.Increment(ref processed);
             if (progress is not null && (done % _progressInterval == 0 || done == total))
             {
-                // 7.4：进度读 Interlocked 计数器，避免反复读取 ConcurrentQueue.Count
+                
                 progress.Report(new AnalysisProgress((int)done, total, parsedCount, unparsedCount));
             }
             return ValueTask.CompletedTask;
         });
 
-        // ConcurrentQueue 出队顺序取决于并行完成时序，跨次分析不稳定；
-        // 排序锁定后 Rename 的 _n 后缀、报告与失败清单顺序才可复现
+        
+        
         return new AnalysisResult(sourceDir, DateTimeOffset.Now,
             parsed.OrderBy(p => p.File.Path, StringComparer.Ordinal).ToArray(),
             unparsed.OrderBy(u => u.File.Path, StringComparer.Ordinal).ToArray());

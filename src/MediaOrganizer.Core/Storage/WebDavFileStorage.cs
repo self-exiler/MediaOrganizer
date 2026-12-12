@@ -6,28 +6,28 @@ using WebDAVClient.Helpers;
 
 namespace MediaOrganizer.Core.Storage;
 
-/// <summary>WebDAV 存储（FR-10，全平台）。基于 WebDAVClient 2.7.0（接口无 Async 后缀）。</summary>
+
 public sealed class WebDavFileStorage : IFileStorage
 {
     private readonly IClient _client;
     private readonly string _basePath;
-    // FileOperator 对网络目标以并行度 4 并发调用 CreateDirectoryAsync，
-    // 此处必须是并发安全集合 —— HashSet 并发 Add 会损坏内部桶结构。
+    
+    
     private readonly ConcurrentDictionary<string, bool> _knownDirs = new();
 
     public WebDavFileStorage(string baseAddress, string username, string password)
     {
-        _client = new Client(new NetworkCredential(username, password));
-        // 防御性清洗：旧配置可能含不可见/全角污染字符（手机输入法），清洗后再解析（含合法性校验）
+        
         var uri = new Uri(WebDavAddress.Sanitize(baseAddress));
-        // 库内部直接 new UriBuilder(Server)，Server 必须是含 scheme 的完整 URI，
-        // 赋 uri.Host 会让 UriBuilder 抛 UriFormatException(BadUriFormat)
+        
+        
+        _client = new Client(new NetworkCredential(username, password));
         _client.Server = uri.GetLeftPart(UriPartial.Authority);
         _client.BasePath = uri.AbsolutePath.TrimEnd('/');
         _basePath = _client.BasePath;
     }
 
-    /// <summary>测试/DI 注入口：直接使用已配置好的 IClient（basePath 含前导 '/' 或为空串）。</summary>
+    
     public WebDavFileStorage(IClient client, string basePath)
     {
         _client = client;
@@ -35,7 +35,7 @@ public sealed class WebDavFileStorage : IFileStorage
     }
 
     private string Resolve(string relativePath)
-        => _basePath + "/" + relativePath.TrimStart('/'); // _basePath 构造时已 TrimEnd
+        => _basePath + "/" + relativePath.TrimStart('/'); 
 
     public async Task<bool> ExistsAsync(string relativePath, CancellationToken ct = default)
     {
@@ -46,13 +46,13 @@ public sealed class WebDavFileStorage : IFileStorage
         }
         catch (WebDAVException ex) when (ex.GetHttpCode() == 404)
         {
-            // 仅 404 = 确定不存在；错误码 0 / HTTP 异常 / 其他状态码一律上抛，
-            // 由 FileOperator 的退避重试接管——瞬时故障误判「不存在」会让 Skip 策略形同虚设
+            
+            
             return false;
         }
     }
 
-    /// <summary>建目录专用的宽容版：查询失败即视为不存在并尝试创建，误判由 WebDAVConflictException 兜底。</summary>
+    
     private async Task<bool> ExistsForCreateAsync(string relativePath, CancellationToken ct)
     {
         try
@@ -68,7 +68,7 @@ public sealed class WebDavFileStorage : IFileStorage
 
     public async Task CreateDirectoryAsync(string relativePath, CancellationToken ct = default)
     {
-        // 逐级创建，缺哪层补哪层（幂等），已知目录跳过 HTTP 查询
+        
         var segments = relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
         var current = "";
         foreach (var seg in segments)
@@ -79,21 +79,24 @@ public sealed class WebDavFileStorage : IFileStorage
             {
                 try
                 {
-                    // 传入完整父路径（含 basePath），避免库内部拼接产生双斜杠
-                    await _client.CreateDir(Resolve(PlanPath.Split(current).Dir), seg, ct);
+                    
+                    if (!await _client.CreateDir(Resolve(PlanPath.Split(current).Dir), seg, ct)
+                        && !await ExistsAsync(current + "/", ct))
+                        throw new IOException($"WebDAV 创建目录失败：{current}");
                 }
                 catch (WebDAVConflictException)
                 {
-                    // 并发/已存在
+                    
+                    if (!await ExistsAsync(current + "/", ct)) throw;
                 }
             }
             _knownDirs[current] = true;
         }
     }
 
-    /// <summary>上传后回查实际长度（仅供本类使用，不再是 IFileStorage 契约）。
-    /// 只把 404 视为「文件不存在」；401/断网/取消必须原样上抛，否则认证错误会被误报成「大小异常」。
-    /// </summary>
+    
+    
+    
     private async Task<long> TryGetServerLengthAsync(string relativePath, CancellationToken ct)
     {
         try
@@ -109,13 +112,13 @@ public sealed class WebDavFileStorage : IFileStorage
 
     public async Task<long> CopyFromAsync(IMediaSource source, string relativeTarget, IProgress<long>? progress = null, CancellationToken ct = default)
     {
-        // Upload 本身是异步库调用，直接 await，勿再包 Task.Run 多一次线程切换
+        
         var (parent, name) = PlanPath.Split(relativeTarget);
         await using var src = source.OpenRead();
         var ok = await _client.Upload(Resolve(parent), src, name, null, ct);
         if (!ok) throw new IOException($"WebDAV 上传失败：{relativeTarget}");
         progress?.Report(source.Length);
-        // 上传后回查服务端实际长度自证：直接返回源长度会让 FileOperator 的大小校验恒真
+        
         var actual = await TryGetServerLengthAsync(relativeTarget, ct);
         if (actual < 0)
             throw new IOException($"WebDAV 上传后无法回查文件大小：{relativeTarget}");
@@ -127,16 +130,19 @@ public sealed class WebDavFileStorage : IFileStorage
     public Task DeleteAsync(string relativePath, CancellationToken ct = default)
         => _client.DeleteFile(Resolve(relativePath), null, ct);
 
-    public Task MoveAsync(string relativeFrom, string relativeTo, CancellationToken ct = default)
-        => _client.MoveFile(Resolve(relativeFrom), Resolve(relativeTo), overwrite: true, null, null, ct);
+    public async Task MoveAsync(string relativeFrom, string relativeTo, bool overwrite, CancellationToken ct = default)
+    {
+        if (!await _client.MoveFile(Resolve(relativeFrom), Resolve(relativeTo), overwrite, null, null, ct))
+            throw new IOException($"WebDAV 提交失败：{relativeTo}");
+    }
 
     public Task SetModifiedUtcAsync(string relativePath, DateTime utc, CancellationToken ct = default)
     {
-        // WebDAV 的 DAV:getlastmodified 属保留命名空间，客户端库无法写入 → 静默跳过（ADR FR-10.8）
+        
         return Task.CompletedTask;
     }
 
-    /// <summary>释放底层 HTTP 客户端（若库实现 IDisposable）。</summary>
+    
     public void Dispose()
         => (_client as IDisposable)?.Dispose();
 }

@@ -3,7 +3,7 @@ using MediaOrganizer.Core.Models;
 
 namespace MediaOrganizer.Core.Analysis;
 
-/// <summary>生成 TXT 分析报告（SRS FR-4.3）。</summary>
+
 public static class AnalysisReportGenerator
 {
     public static string Generate(AnalysisResult result, string outputDir)

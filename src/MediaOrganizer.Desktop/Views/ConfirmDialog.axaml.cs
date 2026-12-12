@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace MediaOrganizer.Desktop.Views;
 
-/// <summary>简单确认对话框（Avalonia 无内置 MessageBox）。</summary>
+
 public partial class ConfirmDialog : Window
 {
     public ConfirmDialog()
@@ -21,7 +21,7 @@ public partial class ConfirmDialog : Window
         Close(true);
     }
 
-    /// <summary>模态确认；返回用户是否确认。</summary>
+    
     public static async Task<bool> AskAsync(Window owner, string title, string message)
     {
         var dlg = new ConfirmDialog(title, message)

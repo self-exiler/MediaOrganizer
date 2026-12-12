@@ -7,7 +7,7 @@ public class PatternEngineTests
 {
     private static readonly List<PatternDefinition> Builtins = PatternsStore.GetBuiltinPatterns();
 
-    // 运行时 FileNameExtractor 的循环语义（列表版重载已作为「仅测试用」删除，C6）
+    
     private static DateTimeOffset? ExtractAll(string name)
     {
         foreach (var p in Builtins.Where(p => p.Enabled).OrderByDescending(p => p.Weight))
@@ -29,17 +29,17 @@ public class PatternEngineTests
         Assert.Equal(6, d.Value.Month);
     }
 
-    /// <summary>
-    /// 防回归：小红书与 OPPO 两条内置模式曾因正则只有 4 个捕获组、
-    /// GroupMapping 却引用 group 5/6 而 100% 失效（且 6 位 HHmmss 被当 hour 抛异常被吞）。
-    /// 本测试锁住整类缺陷，而非只锁这两条。
-    /// </summary>
+    
+    
+    
+    
+    
     [Fact]
     public void 所有内置模式的GroupMapping不越界()
     {
         foreach (var p in Builtins)
         {
-            var groupCount = new System.Text.RegularExpressions.Regex(p.Pattern).GetGroupNames().Length - 1; // 去掉 group 0
+            var groupCount = new System.Text.RegularExpressions.Regex(p.Pattern).GetGroupNames().Length - 1; 
             var bad = p.GroupMapping
                 .Where(kv => kv.Value > groupCount)
                 .Select(kv => $"{kv.Key}={kv.Value}")
@@ -94,7 +94,7 @@ public class PatternEngineTests
             Name = "非法日期", Pattern = @"(\d{4})(\d{2})(\d{2})",
             GroupMapping = new() { ["year"] = 1, ["month"] = 2, ["day"] = 3 }
         };
-        Assert.Null(PatternEngine.TryExtract("20240231_scan.jpg", p)); // 2月31日
+        Assert.Null(PatternEngine.TryExtract("20240231_scan.jpg", p)); 
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class PatternEngineTests
     public void 快速预扫描判定()
     {
         Assert.True(LikelyDate("IMG_20240115.jpg"));
-        Assert.True(LikelyDate("mm_export1718012345678.jpg")); // 时间戳模式
+        Assert.True(LikelyDate("mm_export1718012345678.jpg")); 
         Assert.False(LikelyDate("scan001.tif"));
     }
 

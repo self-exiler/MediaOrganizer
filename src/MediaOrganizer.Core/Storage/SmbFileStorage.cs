@@ -6,30 +6,30 @@ using FileAttributes = SMBLibrary.FileAttributes;
 
 namespace MediaOrganizer.Core.Storage;
 
-/// <summary>
-/// SMB 存储输出目标：基于 SMBLibrary 纯托管客户端（SMB2，445 端口），双端统一实现，
-/// 替代旧 UNC/OS 重定向器方式——连接配置的用户名/密码真正生效。
-/// 限制：首版不支持 guest/匿名；SMBLibrary 不支持 SMB 3.1.1 强制加密的服务器（主流家用 NAS 默认不强制）。
-/// 连接在首次操作时懒建立并在存储生命周期内复用（连接 + NTLM 登录开销大）；
-/// SMBLibrary 客户端非线程安全，除 CopyFromAsync 的写入环节按块持锁外，其余操作经 _gate 整体串行化。
-/// 写入按 min(协商 MaxWriteSize, 1MB) 分块（SMBLibrary 的 WriteFile 不自动分片，超限必失败）；
-/// .mo-tmp 临时名 + 写入自证大小校验、重试退避由 FileOperator 层统一保证。
-/// 提速：目录创建缓存 + 目录列表缓存（ExistsAsync 免往返）+ 读写流水线（预读与写重叠）。
-/// </summary>
+
+
+
+
+
+
+
+
+
+
 public sealed class SmbFileStorage : IFileStorage
 {
-    /// <summary>
-    /// 单次 SMB2 Write 的硬上限。SMBLibrary 的 WriteFile 不会按协商值自动分片，
-    /// 超过 MaxWriteSize 的写请求会被服务器直接拒绝（STATUS_INVALID_PARAMETER）。
-    /// </summary>
+    
+    
+    
+    
     private const int MaxWriteChunkSize = 1024 * 1024;
 
-    /// <summary>协商值不可用时的保守写入块大小（SMB 2.0.2 常见上限）。</summary>
+    
     private const int FallbackWriteChunkSize = 64 * 1024;
 
     private readonly string _server;
     private readonly string _share;
-    private readonly string _baseSmbPath; // share 内基础路径（'\' 分隔，无首尾分隔符）
+    private readonly string _baseSmbPath; 
     private readonly string _username;
     private readonly string _password;
 
@@ -37,13 +37,13 @@ public sealed class SmbFileStorage : IFileStorage
     private ISMBFileStore? _store;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    // 目录创建缓存（实例生命周期 = 一次执行，OrganizeSession 每次执行新建实例，天然隔离）
+    
     private readonly ConcurrentDictionary<string, bool> _knownDirs = new();
 
-    // 目录列表缓存：父目录 SMB 路径 → (条目名 → 是否目录)。依据：同一目标子树的读写全部经由本实例，
-    // 且同一目标路径被 FileOperator._targetGates 串行化、写操作同步维护缓存 → 实例内一致。
-    // 外部进程并发写同一目录不感知（个人备份场景可接受）；加载失败不入缓存，回退单文件探测。
-    // 两层都用 ConcurrentDictionary：ExistsAsync 免锁快路径的读与锁外缓存更新的写并发共存。
+    
+    
+    
+    
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, bool>> _dirCache = new();
 
     public SmbFileStorage(string address, string username, string password)
@@ -56,7 +56,7 @@ public sealed class SmbFileStorage : IFileStorage
         _password = password ?? "";
     }
 
-    /// <summary>解析 \\server\share[\path] 或 server/share[/path]；服务器段可以是主机名或 IP。</summary>
+    
     public static (string Server, string Share, string Path) ParseAddress(string address)
     {
         var trimmed = address.Trim().TrimStart('\\', '/');
@@ -70,14 +70,14 @@ public sealed class SmbFileStorage : IFileStorage
     private string ToSmbPath(string relativePath)
         => string.Join('\\', new[] { _baseSmbPath, relativePath.Replace('/', '\\') }.Where(s => !string.IsNullOrEmpty(s)));
 
-    /// <summary>目录列表缓存的唯一键口径：含 _baseSmbPath 前缀、'\' 分隔的规范化 SMB 路径。
-    /// 此前 Exists/CreateDirectory/Delete 三处各用相对 '/' 路径、拼接 SMB '\' 路径、ToSmbPath 三种写法，互相读不到。</summary>
+    
+    
     private string DirCacheKey(string relativeDirPath) => ToSmbPath(relativeDirPath);
 
-    /// <summary>
-    /// 单次 SMB2 写入字节数：取「协商的 MaxWriteSize」与「1MB 硬上限」的较小值。
-    /// 连接建立后才有意义，EnsureConnected 之后调用。
-    /// </summary>
+    
+    
+    
+    
     private int WriteChunkSize
     {
         get
@@ -109,7 +109,7 @@ public sealed class SmbFileStorage : IFileStorage
                 throw new IOException($"连接共享 \\{_server}\\{_share} 失败：{treeStatus}");
             _client = client;
             _store = store;
-            // 弱网下若协商到 64KB，单流吞吐会掉一个数量级，此日志是排查首要检查项
+            
             Platforms.PlatformServices.Current.Log($"[SMB] \\\\{_server}\\{_share} 已连接：协商 MaxWriteSize={client.MaxWriteSize}，实际写入块={WriteChunkSize} 字节");
         }
         catch (Exception ex)
@@ -136,7 +136,7 @@ public sealed class SmbFileStorage : IFileStorage
         try { client?.Disconnect(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SmbFileStorage] Client disconnect failed: {ex.Message}"); }
     }
 
-    /// <summary>串行执行一次 SMB 操作；传输层失效（连接被断/会话失效）时置脏连接，让下次调用重建。</summary>
+    
     private async Task<T> InvokeAsync<T>(Func<ISMBFileStore, T> action, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
@@ -151,10 +151,10 @@ public sealed class SmbFileStorage : IFileStorage
         }
         catch (Exception)
         {
-            // 真实的连接断开（WiFi 漫游、手机休眠、NAS 重启）在 SMBLibrary 里表现为
-            // IOException/SocketException/NTStatus 错误码，而非 ObjectDisposedException。
-            // 只认 ObjectDisposedException 重连会让 FileOperator 的三次退避重试全部撞在死连接上。
-            // 此处对任何操作异常都置脏并重建，确保下一次操作走新连接；具体错误交由上层重试。
+            
+            
+            
+            
             ResetConnection();
             throw;
         }
@@ -174,22 +174,22 @@ public sealed class SmbFileStorage : IFileStorage
         if (_dirCache.TryGetValue(key, out var listing))
             return listing.TryGetValue(leaf, out var isDir) && !isDir;
 
-        // 目录列表加载失败（目录不存在等 NTStatus 错误）→ 回退单文件探测，保持原语义
+        
         if (await InvokeAsync(store => TryListDir(store, key), ct))
             return _dirCache[key].TryGetValue(leaf, out var isDir2) && !isDir2;
         return await ProbeExistsAsync(relativePath, ct);
     }
 
-    /// <summary>
-    /// 拉取目录完整列表入缓存。NTStatus 失败（含目录不存在）返回 false 且不入缓存；
-    /// socket 级异常照抛（经 InvokeAsync 置脏重连）。SMBLibrary 的 QueryDirectory 内部已按
-    /// MaxTransactSize 循环续传至 NO_MORE_FILES，单次调用即完整列表（SMB2FileStore.cs 已核实）。
-    /// </summary>
+    
+    
+    
+    
+    
     private bool TryListDir(ISMBFileStore store, string key)
     {
         if (_dirCache.ContainsKey(key)) return true;
 
-        // key 已是含 base 前缀的规范化路径；share 根用 "\\"，share 内路径不带前导分隔符
+        
         var openPath = key.Length == 0 ? "\\" : key;
         var status = store.CreateFile(out var handle, out _, openPath, AccessMask.GENERIC_READ,
             FileAttributes.Normal, ShareAccess.Read | ShareAccess.Write, CreateDisposition.FILE_OPEN,
@@ -214,7 +214,7 @@ public sealed class SmbFileStorage : IFileStorage
         }
     }
 
-    /// <summary>写操作后同步维护目录列表缓存（仅当该目录列表已被加载过；present=false 表示条目已消失）。</summary>
+    
     private void UpdateDirCache(string relativePath, bool present, bool isDir = false)
     {
         var (dirPath, leaf) = PlanPath.Split(relativePath);
@@ -223,7 +223,7 @@ public sealed class SmbFileStorage : IFileStorage
         else listing.TryRemove(leaf, out _);
     }
 
-    /// <summary>缓存未命中/加载失败时的原语义路径：CreateFile 单文件探测。</summary>
+    
     private Task<bool> ProbeExistsAsync(string relativePath, CancellationToken ct)
         => InvokeAsync(store =>
         {
@@ -245,7 +245,7 @@ public sealed class SmbFileStorage : IFileStorage
     public Task CreateDirectoryAsync(string relativePath, CancellationToken ct = default)
         => InvokeAsync<object?>(store =>
         {
-            // 逐级创建（幂等）：实例内 _knownDirs 命中即跳过（每文件省 3~4 次往返）
+            
             var segments = relativePath.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
             var dir = _baseSmbPath;
             foreach (var segment in segments)
@@ -261,7 +261,7 @@ public sealed class SmbFileStorage : IFileStorage
                 else if (status is not (NTStatus.STATUS_OBJECT_NAME_COLLISION or NTStatus.STATUS_OBJECT_NAME_EXISTS))
                     throw SmbError("创建目录", status, dir);
                 _knownDirs[dir] = true;
-                // 已缓存的父列表补上新目录条目，保持列表完整
+                
                 if (_dirCache.TryGetValue(parent, out var parentListing))
                     parentListing[segment] = true;
             }
@@ -272,7 +272,7 @@ public sealed class SmbFileStorage : IFileStorage
     {
         var path = ToSmbPath(relativeTarget);
 
-        // 打开句柄（持锁，懒建连接）：FILE_OVERWRITE_IF 覆盖上次重试/崩溃残留的 .mo-tmp
+        
         object? handle = null;
         await InvokeAsync<object?>(store =>
         {
@@ -286,18 +286,18 @@ public sealed class SmbFileStorage : IFileStorage
         }, ct);
         UpdateDirCache(relativeTarget, present: true);
 
-        // 读写流水线：源端预读（不持锁，Task.Run 强制线程池并行，SAF 流的同步 Read 不会阻塞写）
-        // 与 SMB 写入（每块独立过 _gate）重叠，隐藏源端读取时间——原实现读写在锁内完全串行。
-        // 连接失效时 InvokeAsync 置脏，FileOperator 按整文件退避重试（FILE_OVERWRITE_IF 重开覆盖半成品）。
+        
+        
+        
         var writeChunk = WriteChunkSize;
-        // 缓冲区走 ArrayPool（原先每文件 new 2×writeChunk 进 LOH，大归档下频繁 GC）；
-        // Rent 可能返回大于 writeChunk 的数组，读侧一律限长，保证单次 WriteFile 载荷不超协商 MaxWriteSize。
+        
+        
         var bufA = System.Buffers.ArrayPool<byte>.Shared.Rent(writeChunk);
         var bufB = System.Buffers.ArrayPool<byte>.Shared.Rent(writeChunk);
         var buffers = new[] { bufA, bufB };
         Stream? src = null;
         Task<int>? prefetch = null;
-        long offset = 0, total = 0;
+        long offset = 0;
         try
         {
             src = source.OpenRead();
@@ -313,45 +313,44 @@ public sealed class SmbFileStorage : IFileStorage
                 int written = 0;
                 await InvokeAsync<object?>(store =>
                 {
-                    // 单次 WriteFile 载荷不得超过协商 MaxWriteSize（SMBLibrary 不自动分片，超限必被拒）；
-                    // 整块直接传 buffer（除末块恒成立），仅末块切片拷贝 ≤writeChunk 的新数组
-                    var payload = len == writeChunk ? buffer : buffer[..len];
+                    
+                    
+                    var payload = len == buffer.Length ? buffer : buffer[..len];
                     var writeStatus = store.WriteFile(out written, handle!, offset, payload);
                     if (writeStatus != NTStatus.STATUS_SUCCESS)
                         throw SmbError("写入", writeStatus, $"{path}（偏移 {offset}，长度 {len}，单次写入上限 {writeChunk}）");
-                    if (written <= 0)
-                        throw new IOException($"SMB 写入未推进（{path}，偏移 {offset}，长度 {len}）：{writeStatus}");
+                    if (written != len)
+                        throw new IOException($"SMB 写入不完整（{path}，偏移 {offset}，应写 {len}，实写 {written}）");
                     return null;
                 }, ct);
                 offset += written;
-                total += written;
                 progress?.Report(offset);
 
                 currentLen = await prefetch;
                 prefetch = null;
                 cur = next;
             }
-            return total;
+            return offset;
         }
         finally
         {
-            // 未消费的预读必须等待收尾，避免对已释放流的未观察异常
+            
             if (prefetch is not null)
             {
                 try { await prefetch; }
-                catch { /* 主流程已报错，吞掉预读失败 */ }
+                catch {  }
             }
             try { src?.Dispose(); }
-            catch { /* 尽力释放 */ }
+            catch {  }
 
             System.Buffers.ArrayPool<byte>.Shared.Return(bufA);
             System.Buffers.ArrayPool<byte>.Shared.Return(bufB);
 
-            // 关闭句柄（持锁）；连接已被置脏时句柄随连接丢弃，无需 CloseFile
+            
             if (_store is not null && handle is not null)
             {
                 try { await InvokeAsync<object?>(s => { s.CloseFile(handle); return null; }, CancellationToken.None); }
-                catch { /* 尽力关闭 */ }
+                catch {  }
             }
         }
     }
@@ -373,7 +372,7 @@ public sealed class SmbFileStorage : IFileStorage
         }, ct);
         UpdateDirCache(relativePath, present: false);
 
-        // 删的是目录时，同步失效目录创建缓存与父列表中的条目
+        
         if (_knownDirs.TryRemove(ToSmbPath(relativePath), out _))
         {
             var (parentPath, leaf) = PlanPath.Split(relativePath);
@@ -382,15 +381,15 @@ public sealed class SmbFileStorage : IFileStorage
         }
     }
 
-    public async Task MoveAsync(string relativeFrom, string relativeTo, CancellationToken ct = default)
+    public async Task MoveAsync(string relativeFrom, string relativeTo, bool overwrite, CancellationToken ct = default)
     {
         await InvokeAsync<object?>(store =>
         {
             var from = ToSmbPath(relativeFrom);
             var to = ToSmbPath(relativeTo);
 
-            // 注：不再前置 DeleteIfExists——.mo-tmp 临时名唯一（_targetGates 保证同路径互斥），
-            // SetFileInformation(ReplaceIfExists=true) 自身即可覆盖上次中断/重试的残留（每文件省 2 次往返）
+            
+            
             var status = store.CreateFile(out var handle, out _, from,
                 AccessMask.DELETE | AccessMask.GENERIC_READ | AccessMask.SYNCHRONIZE,
                 FileAttributes.Normal, ShareAccess.None, CreateDisposition.FILE_OPEN,
@@ -399,14 +398,14 @@ public sealed class SmbFileStorage : IFileStorage
                 throw SmbError("重命名(打开)", status, from);
             try
             {
-                // 同一 share 内 rename（.mo-tmp → 最终名），info level 10
+                
                 var renameStatus = store.SetFileInformation(handle,
-                    new FileRenameInformationType2 { ReplaceIfExists = true, FileName = to });
+                    new FileRenameInformationType2 { ReplaceIfExists = overwrite, FileName = to });
                 if (renameStatus != NTStatus.STATUS_SUCCESS)
                 {
-                    // 部分老设备（SMB 2.0.2）不支持 info level 10，退回 level 3 的 FileRenameInformation
+                    
                     var legacyStatus = store.SetFileInformation(handle,
-                        new FileRenameInformationType1 { ReplaceIfExists = true, FileName = to });
+                        new FileRenameInformationType1 { ReplaceIfExists = overwrite, FileName = to });
                     if (legacyStatus != NTStatus.STATUS_SUCCESS)
                         throw SmbError("重命名", renameStatus, $"{from} → {to}（旧式重命名：{legacyStatus}）");
                 }
@@ -418,7 +417,7 @@ public sealed class SmbFileStorage : IFileStorage
             return null;
         }, ct);
 
-        // rename 成功后同步维护两个目录的列表缓存
+        
         UpdateDirCache(relativeFrom, present: false);
         UpdateDirCache(relativeTo, present: true);
     }
@@ -434,7 +433,7 @@ public sealed class SmbFileStorage : IFileStorage
                 throw SmbError("设置时间(打开)", status, path);
             try
             {
-                // 未指定的其他时间戳用 mustNotChange 语义保持原值（SMB SetFileInformation）
+                
                 var info = new FileBasicInformation
                 {
                     CreationTime = new SetFileTime(mustNotChange: true),
@@ -453,7 +452,7 @@ public sealed class SmbFileStorage : IFileStorage
             return null;
         }, ct);
 
-    /// <summary>断开 SMB 连接，释放客户端与文件存储句柄。</summary>
+    
     public void Dispose()
     {
         ResetConnection();

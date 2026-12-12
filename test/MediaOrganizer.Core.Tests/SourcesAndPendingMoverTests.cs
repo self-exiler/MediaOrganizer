@@ -90,6 +90,15 @@ public class TagLibStreamFileAbstractionTests
     }
 
     [Fact]
+    public void 视频缓冲限制只作用于不可定位的流()
+    {
+        using var local = new MemoryStream([1, 2, 3, 4]);
+        Assert.Same(local, MediaOrganizer.Core.Extraction.TagLibStreamFileAbstraction.EnsureSeekable(local, 2));
+        using var other = new NonSeekableStream([1, 2, 3, 4]);
+        Assert.Throws<IOException>(() => MediaOrganizer.Core.Extraction.TagLibStreamFileAbstraction.EnsureSeekable(other, 2));
+    }
+
+    [Fact]
     public void 不可Seek流降级拷贝()
     {
         using var wrapped = MediaOrganizer.Core.Extraction.TagLibStreamFileAbstraction.EnsureSeekable(new NonSeekableStream([4, 5, 6, 7]));

@@ -4,8 +4,8 @@ using MediaOrganizer.Core.Configuration;
 
 namespace MediaOrganizer.Core.Tests;
 
-/// <summary>源生成上下文：JsonFileStore 只接受 JsonTypeInfo，测试载荷类型在此自行登记
-/// （Core 的 MediaOrganizerJsonContext 是 internal，测试程序集取不到）。</summary>
+
+
 [JsonSourceGenerationOptions(
     WriteIndented = true,
     PropertyNameCaseInsensitive = true,
@@ -14,11 +14,11 @@ namespace MediaOrganizer.Core.Tests;
 [JsonSerializable(typeof(JsonFileStoreTests.JsonFileStoreTestsPayload))]
 internal sealed partial class TestJsonContext : JsonSerializerContext;
 
-/// <summary>
-/// 防回归：JsonFileStore 曾用裸 File.WriteAllText（注释却声称"原子"），
-/// 崩溃/断电会把含凭据的 config.json 截成半截 JSON；且 Load 吞异常静默返回 null，
-/// 调用方直接回退出厂设置 → 用户网络位置与凭据全丢且无任何提示。
-/// </summary>
+
+
+
+
+
 public class JsonFileStoreTests : IDisposable
 {
     private readonly TempDir _dir = new("mo-jsonfs");
@@ -43,14 +43,14 @@ public class JsonFileStoreTests : IDisposable
     {
         JsonFileStore.Save(P("b.json"), new JsonFileStoreTestsPayload { Name = "y" }, TestJsonContext.Default.JsonFileStoreTestsPayload);
 
-        // 临时名是 b.json.tmp-<GUID>，旧断言用 "*.tmp" 永远匹配不到，测试恒绿（走查 #13）
+        
         Assert.Empty(Directory.GetFiles(_dir, "*.tmp-*"));
     }
 
     [Fact]
     public void 保存失败时也不残留tmp文件()
     {
-        // 目标路径已是目录 → File.Move 抛异常，覆盖序列化/改名失败时的清理分支
+        
         var occupied = P("occupied");
         Directory.CreateDirectory(occupied);
 
@@ -104,7 +104,7 @@ public class JsonFileStoreTests : IDisposable
         Assert.Null(JsonFileStore.QuarantineCorrupt(P("nope.json")));
     }
 
-    /// <summary>并发保存同一文件后，文件内容始终是完整可解析的 JSON（不出现半截写入）。</summary>
+    
     [Fact]
     public async Task 并发保存后文件始终可解析()
     {
@@ -116,7 +116,7 @@ public class JsonFileStoreTests : IDisposable
 
         await Task.WhenAll(tasks);
 
-        // 若落盘非原子，这里会读到半截 JSON 而抛异常
+        
         var text = File.ReadAllText(path);
         var parsed = JsonSerializer.Deserialize(text, TestJsonContext.Default.JsonFileStoreTestsPayload);
 
@@ -124,8 +124,8 @@ public class JsonFileStoreTests : IDisposable
         Assert.StartsWith("n", parsed!.Name);
     }
 
-    /// <summary>防回归：AppJson 在源生成上下文之上派生 options 覆盖编码器。
-    /// 若退回上下文默认 options，中文会被转义成 \uXXXX（配置不可读）、枚举退回数字。</summary>
+    
+    
     [Fact]
     public void 落盘保留中文与枚举字面量()
     {
@@ -139,7 +139,7 @@ public class JsonFileStoreTests : IDisposable
         JsonFileStore.Save(path, cfg, AppJson.AppConfig);
         var text = File.ReadAllText(path);
 
-        // JSON 里反斜杠本身转义为 \\，故只断言中文以字面量落盘
+        
         Assert.Contains("照片", text);
         Assert.DoesNotContain("\\u", text);
         Assert.Contains("\"Move\"", text);

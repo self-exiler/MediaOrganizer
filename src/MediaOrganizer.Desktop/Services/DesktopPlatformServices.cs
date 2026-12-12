@@ -4,7 +4,7 @@ using MediaOrganizer.Shared.Services;
 
 namespace MediaOrganizer.Desktop.Services;
 
-/// <summary>桌面目录选取：StorageProvider 文件夹对话框。</summary>
+
 public sealed class DesktopFolderPicker : IFolderPicker
 {
     public async Task<string?> PickFolderAsync()
@@ -20,7 +20,7 @@ public sealed class DesktopFolderPicker : IFolderPicker
     }
 }
 
-/// <summary>桌面文件另存为 / 分享：StorageProvider 对话框（分享降级为另存为）。</summary>
+
 public sealed class DesktopFileSaver : IFileSaver
 {
     public async Task SaveTextAsync(string suggestedName, string content)
@@ -44,8 +44,8 @@ public sealed class DesktopFileSaver : IFileSaver
         => SaveTextAsync("analysis-report.txt", content);
 }
 
-/// <summary>桌面确认弹窗：包装 ConfirmDialog 模态窗口。owner 不可得时默认拒绝：
-/// 无归属窗口的确认无法展示给用户，放行等于跳过用户确认，宁可放弃操作。</summary>
+
+
 public sealed class DesktopConfirmDialog : IConfirmDialog
 {
     public Task<bool> ConfirmAsync(string title, string message)
@@ -57,7 +57,7 @@ public sealed class DesktopConfirmDialog : IConfirmDialog
     }
 }
 
-/// <summary>桌面系统打开：Launcher.LaunchFileInfoAsync。</summary>
+
 public sealed class DesktopSystemFileOpener : ISystemFileOpener
 {
     public async Task OpenAsync(string identifier)
@@ -70,12 +70,12 @@ public sealed class DesktopSystemFileOpener : ISystemFileOpener
         }
         catch
         {
-            // 忽略打开失败
+            
         }
     }
 }
 
-/// <summary>桌面缩略图：包装 ThumbnailService（Magick.NET + LRU 缓存）。</summary>
+
 public sealed class DesktopImageLoader : IImageLoader
 {
     public Avalonia.Media.Imaging.Bitmap? LoadThumbnail(string identifier, int maxSize)

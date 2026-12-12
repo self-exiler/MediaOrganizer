@@ -12,7 +12,7 @@ public class DateRangeValidatorTests
     {
         var v = new DateRangeValidator(maxYearsPast: 30, futureDateBufferDays: 0, now: Dt(2026, 8, 8));
         Assert.True(v.IsValid(Dt(2024, 1, 15)));
-        Assert.True(v.IsValid(Dt(1996, 1, 1))); // 最早允许：2026-30 = 1996-01-01
+        Assert.True(v.IsValid(Dt(1996, 1, 1))); 
         Assert.True(v.IsValid(Dt(2026, 8, 8)));
     }
 
@@ -20,7 +20,7 @@ public class DateRangeValidatorTests
     public void 超过过去年数无效()
     {
         var v = new DateRangeValidator(maxYearsPast: 30, futureDateBufferDays: 0, now: Dt(2026, 8, 8));
-        Assert.False(v.IsValid(Dt(1995, 12, 31))); // 早于 1996-01-01
+        Assert.False(v.IsValid(Dt(1995, 12, 31))); 
     }
 
     [Fact]
@@ -38,10 +38,10 @@ public class DateRangeValidatorTests
         Assert.False(v.IsValid(Dt(2026, 8, 16)));
     }
 
-    /// <summary>
-    /// 防回归：上界曾取"当前时刻"，导致早上 08:00 分析当天 14:00 拍摄的照片时被判为未来日期。
-    /// FR-2.4 要求按"当前日期"判定，即当天任意时刻都必须有效。
-    /// </summary>
+    
+    
+    
+    
     [Fact]
     public void 当天稍晚时刻的照片有效()
     {

@@ -1,10 +1,10 @@
 namespace MediaOrganizer.Core.Extraction;
 
-/// <summary>
-/// TagLib# 流抽象：让容器元数据解析从 IMediaSource 流读取，
-/// 桌面传 FileStream、Android 传 ContentResolver 流——同一份解析代码双端共享。
-/// TagLib 需要可 seek 的流；不可 seek 的提供者降级拷贝到 MemoryStream。
-/// </summary>
+
+
+
+
+
 public sealed class TagLibStreamFileAbstraction(string name, Func<Stream> openRead) : TagLib.File.IFileAbstraction
 {
     public string Name { get; } = name;
@@ -15,20 +15,28 @@ public sealed class TagLibStreamFileAbstraction(string name, Func<Stream> openRe
 
     public void CloseStream(Stream stream) => stream.Close();
 
-    /// <summary>TagLib 解析需要随机访问：SAF 等提供者给出的流不可 seek 时整段拷入内存。</summary>
-    public static Stream EnsureSeekable(Stream stream)
+    
+    public static Stream EnsureSeekable(Stream stream, int maxBufferedBytes = 32 * 1024 * 1024)
     {
         if (stream.CanSeek) return stream;
         var buffer = new MemoryStream();
         try
         {
-            stream.CopyTo(buffer);
+            ArgumentOutOfRangeException.ThrowIfNegative(maxBufferedBytes);
+            var chunk = new byte[64 * 1024];
+            int count;
+            while ((count = stream.Read(chunk, 0, chunk.Length)) > 0)
+            {
+                if (buffer.Length + count > maxBufferedBytes)
+                    throw new IOException("视频元数据流超过内存缓冲上限");
+                buffer.Write(chunk, 0, count);
+            }
             buffer.Position = 0;
             return buffer;
         }
         catch
         {
-            buffer.Dispose(); // 拷贝失败时不留半成品，原流统一在 finally 关闭
+            buffer.Dispose(); 
             throw;
         }
         finally

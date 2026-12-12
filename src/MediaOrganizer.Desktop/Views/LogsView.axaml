@@ -18,7 +18,7 @@
         </DockPanel>
 
         <Border Classes="card" Padding="6">
-            <!-- ListBox 自带 VirtualizingStackPanel：1000 条日志只实例化可见项（perf-12，勿改回 ItemsControl+ScrollViewer） -->
+            
             <ListBox ItemsSource="{Binding Entries}" BorderThickness="0" Background="Transparent"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>

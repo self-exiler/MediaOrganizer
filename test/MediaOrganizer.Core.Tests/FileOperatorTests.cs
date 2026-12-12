@@ -50,11 +50,11 @@ public class FileOperatorTests : IDisposable
         Assert.Equal(1, r.Succeeded);
         Assert.True(File.Exists(Path.Combine(_out, "2024", "01", "15", "a.jpg")));
         Assert.True(File.Exists(Path.Combine(_src, "a.jpg")), "copy 应保留源文件");
-        Assert.False(File.Exists(Path.Combine(_out, "2024", "01", "15", "a.jpg.mo-tmp")), "临时文件应已改名");
+        Assert.Empty(Directory.GetFiles(_out, "*.mo-tmp", SearchOption.AllDirectories));
     }
 
-    /// <summary>在「临时名 → 最终名」这一步必定失败的存储，模拟 SMB 写入上限被拒等持久化失败。
-    /// 只覆写 MoveAsync（必失败）与 DeleteAsync（记录删除调用），其余全部委托 inner。</summary>
+    
+    
     private sealed class FailingMoveStorage(IFileStorage inner) : IFileStorage
     {
         public List<string> Deleted { get; } = [];
@@ -73,7 +73,7 @@ public class FileOperatorTests : IDisposable
             return inner.DeleteAsync(relativePath, ct);
         }
 
-        public Task MoveAsync(string relativeFrom, string relativeTo, CancellationToken ct = default)
+        public Task MoveAsync(string relativeFrom, string relativeTo, bool overwrite, CancellationToken ct = default)
             => Task.FromException(new IOException("模拟 SMB 重命名失败"));
 
         public Task SetModifiedUtcAsync(string relativePath, DateTime utc, CancellationToken ct = default)
@@ -92,9 +92,8 @@ public class FileOperatorTests : IDisposable
         var r = await new FileOperator(storage, FileOperation.Copy, ExistAction.Skip, fixMtime: false)
             .ExecuteAsync(plan);
 
-        var temp = Path.Combine(_out, "2024", "01", "15", "a.jpg.mo-tmp");
         Assert.Equal(1, r.Failed);
-        Assert.False(File.Exists(temp), "失败后不得在目标端留下 .mo-tmp 残留");
+        Assert.Empty(Directory.GetFiles(_out, "*.mo-tmp", SearchOption.AllDirectories));
         Assert.Contains(storage.Deleted, d => d.EndsWith(".mo-tmp"));
         Assert.Contains("a.jpg", r.Errors[0]);
     }
@@ -157,7 +156,7 @@ public class FileOperatorTests : IDisposable
     [Fact]
     public async Task 缺失源文件计入失败()
     {
-        // a.jpg 未创建
+        
         var plan = Plan(("missing.jpg", new DateTimeOffset(2024, 1, 15, 0, 0, 0, TimeSpan.Zero)));
         var r = await Run(plan, FileOperation.Copy, ExistAction.Skip, fixMtime: false);
         Assert.Equal(0, r.Succeeded);
@@ -180,7 +179,7 @@ public class FileOperatorTests : IDisposable
     [Fact]
     public async Task 顺序执行全部成功()
     {
-        // 30 个不同日期文件 → 全部成功且不丢文件
+        
         for (var i = 0; i < 30; i++)
             WriteFile(Path.Combine(_src, $"f{i:00}.jpg"), $"content-{i}");
         var items = Enumerable.Range(0, 30)
@@ -202,7 +201,7 @@ public class FileOperatorTests : IDisposable
     [Fact]
     public async Task Rename不丢文件()
     {
-        // 4 个不同源目录下的同名 base.jpg → 同一目标路径 → Rename 策略 _1/_2/_3 各就位
+        
         var date = new DateTimeOffset(2024, 5, 6, 0, 0, 0, TimeSpan.Zero);
         var parsed = new List<ParsedFile>();
         for (var i = 0; i < 4; i++)
@@ -234,7 +233,7 @@ public class FileOperatorTests : IDisposable
     [Fact]
     public async Task Skip只写首个()
     {
-        // 4 个不同源目录下的同名 base.jpg → 同一目标路径 → Skip 策略下仅 1 个成功，3 个跳过
+        
         var date = new DateTimeOffset(2024, 7, 8, 0, 0, 0, TimeSpan.Zero);
         var parsed = new List<ParsedFile>();
         for (var i = 0; i < 4; i++)
@@ -257,16 +256,16 @@ public class FileOperatorTests : IDisposable
         Assert.Single(Directory.GetFiles(dir));
     }
 
-    // ---- M0 埋点 / M3 写入自证大小 ----
+    
 
-    /// <summary>Length 属性与流内容不一致的假源（模拟扫描后源文件被截断）。</summary>
+    
     private sealed class TruncatedSource : IMediaSource
     {
         public string Identifier => "fake://truncated.jpg";
         public string DisplayName => "truncated.jpg";
-        public long Length => 100; // 声明 100 字节
+        public long Length => 100; 
         public DateTimeOffset? ModifiedTime => null;
-        public Stream OpenRead() => new MemoryStream(new byte[10], writable: false); // 实际 10 字节
+        public Stream OpenRead() => new MemoryStream(new byte[10], writable: false); 
         public void Delete() { }
     }
 
@@ -284,7 +283,66 @@ public class FileOperatorTests : IDisposable
 
         Assert.Equal(1, r.Failed);
         Assert.DoesNotContain(Directory.GetFiles(Path.Combine(_out, "2024", "01", "15")), f => f.EndsWith(".jpg", StringComparison.Ordinal));
-        Assert.False(File.Exists(Path.Combine(_out, "2024", "01", "15", "truncated.jpg.mo-tmp")), "失败后不得留 .mo-tmp 残留");
+        Assert.Empty(Directory.GetFiles(_out, "*.mo-tmp", SearchOption.AllDirectories));
         Assert.Contains(r.Errors, e => e.Contains("大小校验失败"));
+    }
+
+    [Fact]
+    public async Task 重名保留同批原名_不同文件各自从一开始()
+    {
+        var date = new DateTimeOffset(2024, 1, 15, 12, 0, 0, TimeSpan.Zero);
+        var dir = Path.Combine(_out, "2024", "01", "15");
+        WriteFile(Path.Combine(dir, "a.jpg"), "old-a");
+        WriteFile(Path.Combine(dir, "b.jpg"), "old-b");
+        WriteFile(Path.Combine(dir, "a.jpg.mo-tmp"), "unrelated");
+        WriteFile(Path.Combine(_src, "a.jpg"), "new-a");
+        WriteFile(Path.Combine(_src, "a_1.jpg"), "reserved");
+        WriteFile(Path.Combine(_src, "b.jpg"), "new-b");
+        var plan = Plan(("a.jpg", date), ("a_1.jpg", date), ("b.jpg", date));
+
+        var result = await Run(plan, FileOperation.Copy, ExistAction.Rename, false);
+
+        Assert.Equal(3, result.Succeeded);
+        Assert.Equal(2, result.Renamed);
+        Assert.Equal("reserved", File.ReadAllText(Path.Combine(dir, "a_1.jpg")));
+        Assert.Equal("new-a", File.ReadAllText(Path.Combine(dir, "a_2.jpg")));
+        Assert.Equal("new-b", File.ReadAllText(Path.Combine(dir, "b_1.jpg")));
+        Assert.Equal("unrelated", File.ReadAllText(Path.Combine(dir, "a.jpg.mo-tmp")));
+    }
+
+    [Fact]
+    public async Task 移动时禁止覆盖后删除自身()
+    {
+        var date = new DateTimeOffset(2024, 1, 15, 12, 0, 0, TimeSpan.Zero);
+        var source = WriteFile(Path.Combine(_src, "2024", "01", "15", "a.jpg"), "original");
+        var plan = Plan((Path.GetRelativePath(_src, source), date));
+        using var target = new LocalFileStorage(_src);
+
+        var result = await new FileOperator(target, FileOperation.Move, ExistAction.Overwrite, false).ExecuteAsync(plan);
+
+        Assert.Equal(1, result.Failed);
+        Assert.Equal(0, result.Overwritten);
+        Assert.Equal("original", File.ReadAllText(source));
+    }
+
+    [Fact]
+    public async Task 拒绝覆盖时提交不能替换已有文件()
+    {
+        using var target = new LocalFileStorage(_out);
+        var path = WriteFile(Path.Combine(_out, "final"), "original");
+        WriteFile(Path.Combine(_out, "temp"), "replacement");
+        await Assert.ThrowsAnyAsync<IOException>(() => target.MoveAsync("temp", "final", overwrite: false));
+        Assert.Equal("original", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task 网络目标不得执行移动()
+    {
+        var source = WriteFile(Path.Combine(_src, "a.jpg"), "original");
+        var plan = Plan(("a.jpg", DateTimeOffset.Now));
+        using var target = new SmbFileStorage(@"\\nas\photos", "u", "p");
+        var executor = new FileOperator(target, FileOperation.Move, ExistAction.Skip, false);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => executor.ExecuteAsync(plan));
+        Assert.Equal("original", File.ReadAllText(source));
     }
 }

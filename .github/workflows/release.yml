@@ -1,12 +1,12 @@
 name: release
 
-# 既定发布管线（技能约定：本地构建脚本与云端共用同一入口）：
-# ① 推送 v* 标签 → 云端编译 → 构建成功才创建 GitHub Release 并附产物；
-# ② 手动 workflow_dispatch（nightly=false，填版本号）→ 仅编译 + 上传 Actions 产物，不创建 Release（验证管线/临时出包）；
-# ③ 手动 workflow_dispatch（nightly=true）→ 夜间滚动预发布：固定 tag=nightly 的 prerelease，
-#    每次删除旧 Release/tag 后重建（下载链接恒定）；版本 = 最新正式 tag 的 major.minor + run_number 三段数字，
-#    MSI 的 ProductVersion 只比较前三段，四段版本号无效（走查 #18）。
-# 快速编译验证（不签名、不需要 secrets）请用 ci.yml。
+
+
+
+
+
+
+
 on:
   push:
     tags: ["v*"]
@@ -24,7 +24,7 @@ on:
 permissions:
   contents: write
 
-# 固定 group：nightly 与 v* tag 发布共用同一条队列，避免两个 run 互相删除 nightly Release/tag（走查 #18）
+
 concurrency:
   group: release-pipeline
   cancel-in-progress: false
@@ -33,15 +33,15 @@ jobs:
   build-and-release:
     runs-on: windows-latest
     steps:
-      # fetch-depth: 0 拉全量历史,versionCode 用 git rev-list --count 计算;nightly notes 也依赖全量历史
+      
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
-      # 版本号三态（单一出口，下游统一消费 APP_VERSION / RELEASE_TAG / PRERELEASE，不在别处重推规则）：
-      # tag 触发 → tag 名剥掉前导 v；手动普通 → inputs.version；手动 nightly → csproj 基数.run_number。
-      # versionCode(Android ApplicationVersion,必须单调递增)用提交数自动生成,与仓库历史绑定,天然单调,发版零人肉。
-      # csproj 里的值仅作本地构建兜底与 nightly 基数。
+      
+      
+      
+      
       - name: Resolve version
         shell: pwsh
         env:
@@ -51,9 +51,9 @@ jobs:
           $nightly = $env:INPUT_NIGHTLY -eq 'true'
           $tag = ''
           if ($nightly) {
-            # nightly 跳过 tag/源码一致性校验（版本号是算出来的，本就不等于源码版本）。
-            # 基数取最新正式 tag 的 major.minor（无 tag 时回落 csproj），run_number 放第三段：
-            # MSI 比较只看前三段，写成 1.1.1.22 时所有 nightly 都等价于 1.1.1。
+            
+            
+            
             $csprojBase = (Select-Xml -Path src/MediaOrganizer.Android/MediaOrganizer.Android.csproj `
                            -XPath '/Project/PropertyGroup/ApplicationDisplayVersion').Node.InnerText
             $lastTag = (git describe --tags --abbrev=0 --exclude nightly 2>$null)
@@ -81,13 +81,21 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
-      - name: Install Android workload
+      - uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: "25"
+
+      - name: Install Android workload and SDK platform
         shell: pwsh
-        run: dotnet workload install android
+        run: |
+          dotnet workload install android
+          if ($LASTEXITCODE -ne 0) { throw "Android 工作负载安装失败" }
+          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" "platforms;android-37" "build-tools;37.0.0"
 
-      # ---------- 桌面版 ----------
+      
       - name: Publish desktop (Native AOT)
         shell: pwsh
         run: ./packaging/publish.ps1 -OutputDir packaging/publish/win-x64
@@ -96,22 +104,22 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          # 工具与扩展都钉死版本：CI 与本地 build-installer.ps1 用同一套 WiX v5，避免版本漂移。
-          # 幂等写法：重复安装、镜像预装都不会让这一步失败。
+          
+          
           if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
             dotnet tool install --global wix --version 5.0.2
           }
           wix extension add -g WixToolset.UI.wixext/5.0.2
-          # 全局工具目录不一定在 PATH 上，显式补进去，后续步骤才能直接调用 wix
+          
           Add-Content -Path $env:GITHUB_PATH -Value "$env:USERPROFILE\.dotnet\tools"
           wix --version
 
-      # APP_VERSION 由前面 Resolve version 步骤写入 GITHUB_ENV，pwsh 里取 $env:APP_VERSION
+      
       - name: Build MSI installer
         shell: pwsh
         run: ./packaging/build-installer.ps1 -Version $env:APP_VERSION -PublishDir packaging/publish/win-x64 -OutputDir packaging/releases
 
-      # ---------- 安卓版 ----------
+      
       - name: Restore Android keystore from secrets
         shell: pwsh
         env:
@@ -125,7 +133,7 @@ jobs:
         shell: pwsh
         run: >
           dotnet publish src/MediaOrganizer.Android/MediaOrganizer.Android.csproj
-          -c Release -f net10.0-android
+          -c Release -f net11.0-android
           -p:ApplicationDisplayVersion=${{ env.APP_VERSION }}
           -p:ApplicationVersion=${{ env.VERSION_CODE }}
           -p:AndroidSigningKeyStore=${{ github.workspace }}\keystore\mediaorganizer-release.jks
@@ -143,17 +151,25 @@ jobs:
           if (-not $setup) { throw "未找到桌面安装包" }
           if (-not $apk)   { throw "未找到签名 APK" }
 
-          # 文件名必须与本次版本号完全一致。build-installer.ps1 在 -Version 取到空值时会
-          # 静默回退到 csproj 兜底版本，那样 tag 与产物版本会错位；文件名与 MSI 内的
-          # ProductVersion 同源（都来自同一个 $Version），断言文件名即可挡住这类漂移。
+          
+          $zip = [IO.Compression.ZipFile]::OpenRead($apk.FullName)
+          try {
+            $libs = $zip.Entries.FullName | Where-Object { $_ -like 'lib/*' }
+            if ($libs -notcontains 'lib/arm64-v8a/libcoreclr.so') { throw "签名 APK 缺少 arm64 CoreCLR" }
+            if ($libs -match 'libmonosgen|libaot-|Magick\.Native') { throw "APK 混入 Mono 或桌面原生库" }
+          } finally { $zip.Dispose() }
+
+          
+          
+          
           $expectName = "MediaOrganizer-windows-x64-$env:APP_VERSION.msi"
           if ($setup.Name -ne $expectName) {
             throw "桌面安装包版本号不符：期望 $expectName，实际 $($setup.Name)"
           }
           Write-Host "MSI 版本校验通过：$expectName"
 
-          # APK 按命名约定重命名（程序名-操作系统-cpu架构-版本号，与 MSI 产物同规则）。
-          # .NET Android 默认输出 org.mediaorganizer.android-Signed.apk（单 RID android-arm64）。
+          
+          
           $apkNamed = "packaging/releases/MediaOrganizer-android-arm64-$env:APP_VERSION.apk"
           Copy-Item $apk.FullName $apkNamed -Force
           Write-Host "APK 重命名: $($apk.Name) -> $(Split-Path -Leaf $apkNamed)"
@@ -161,13 +177,13 @@ jobs:
           Add-Content $env:GITHUB_OUTPUT "setup=$($setup.FullName)"
           Add-Content $env:GITHUB_OUTPUT "apk=$apkNamed"
 
-      # 每次运行都上传 Actions 产物：验证管线取包、失败排障（glob 保持宽松，产物改名不动工作流）
+      
       - name: Upload installer artifact
         uses: actions/upload-artifact@v6
         with:
-          # 命名约定：程序名-操作系统-cpu架构-版本号
+          
           name: MediaOrganizer-windows-x64-${{ env.APP_VERSION }}
-          # 只收 .msi：wix build 会顺带产出同名 .wixpdb（符号/补丁元数据），不应对外分发
+          
           path: packaging/releases/*.msi
           if-no-files-found: error
 
@@ -178,8 +194,8 @@ jobs:
           path: packaging/releases/MediaOrganizer-android-arm64-*.apk
           if-no-files-found: error
 
-      # r8（AndroidLinkTool）会混淆 Java 侧栈帧，还原崩溃栈必须靠 publish 目录下的 mapping.txt。
-      # 只进 Actions 产物、不进公开 Release：映射表相当于把代码结构反还给外人，排障够用即可。
+      
+      
       - name: Upload R8 mapping artifact
         uses: actions/upload-artifact@v6
         with:
@@ -187,23 +203,23 @@ jobs:
           path: src/MediaOrganizer.Android/**/mapping.txt
           if-no-files-found: ignore
 
-      # nightly 滚动替换准备（技能 pipeline.md §6）：固定 tag=nightly，先删旧 Release 再删 tag
-      # （反序会在 Release 上留悬空引用）；首次运行两者都不存在，失败必须显式吞掉。
-      # 之后 Create GitHub Release 以同名 tag 重建，自动指向当前 commit——下载链接恒定。
+      
+      
+      
       - name: Delete previous nightly release and tag
         if: env.RELEASE_TAG == 'nightly'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # --cleanup-tag 已经删除同名 tag，再调 git/refs/tags/nightly 必然 404，纯属多余日志与 API 调用
+          
           gh release delete nightly --yes --cleanup-tag 2>$null
           if ($LASTEXITCODE -ne 0) { Write-Host "旧 nightly Release 不存在，跳过" }
-          # Actions 的 pwsh 包装会在脚本尾执行 exit $LASTEXITCODE：首次运行不存在属预期，显式归零
+          
           $global:LASTEXITCODE = 0
 
-      # 仅 tag（正式版）与 nightly（滚动预发布）创建 Release，且排在构建、产物上传之后——
-      # 构建失败就不会出现不完整的 Release。nightly 的 notes 为自上一正式 tag 以来的提交清单。
+      
+      
       - name: Prepare release notes
         if: env.RELEASE_TAG == 'nightly'
         shell: pwsh

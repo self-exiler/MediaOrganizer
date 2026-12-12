@@ -3,14 +3,15 @@ using MediaOrganizer.Shared.Services;
 
 namespace MediaOrganizer.Android.Platforms;
 
-/// <summary>
-/// 文件导出 / 分享（FR-A 报告页）：另存为走 ACTION_CREATE_DOCUMENT（SAF）；
-/// 分享走系统分享面板（ACTION_SEND 纯文本）。
-/// </summary>
-public sealed class AndroidFileSaver(MainActivity activity) : IFileSaver
+
+
+
+
+public sealed class AndroidFileSaver : IFileSaver
 {
     public async Task SaveTextAsync(string suggestedName, string content)
     {
+        if (MainActivity.Instance is not { } activity) return;
         var intent = new Intent(Intent.ActionCreateDocument);
         intent.SetType("text/plain");
         intent.AddCategory(Intent.CategoryOpenable);
@@ -20,7 +21,7 @@ public sealed class AndroidFileSaver(MainActivity activity) : IFileSaver
         var uri = data?.Data;
         if (uri is null) return;
 
-        await using var stream = activity.Resolver.OpenOutputStream(uri)
+        await using var stream = global::Android.App.Application.Context.ContentResolver?.OpenOutputStream(uri)
                                   ?? throw new IOException("无法打开输出流");
         await using var writer = new StreamWriter(stream);
         await writer.WriteAsync(content);
@@ -28,6 +29,7 @@ public sealed class AndroidFileSaver(MainActivity activity) : IFileSaver
 
     public Task ShareTextAsync(string title, string content)
     {
+        if (MainActivity.Instance is not { } activity) return Task.CompletedTask;
         var send = new Intent(Intent.ActionSend);
         send.SetType("text/plain");
         send.PutExtra(Intent.ExtraSubject, title);

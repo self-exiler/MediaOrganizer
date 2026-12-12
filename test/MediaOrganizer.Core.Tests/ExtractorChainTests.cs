@@ -46,7 +46,7 @@ public class ExtractorChainTests
         var now = new DateTimeOffset(2026, 8, 8, 0, 0, 0, TimeSpan.Zero);
         var chain = new ExtractorChain(
         [
-            new FakeExtractor("未来", 2.0, true, now.AddDays(10)),  // 超出缓冲
+            new FakeExtractor("未来", 2.0, true, now.AddDays(10)),  
             new FakeExtractor("正常", 1.0, true, SomeDate)
         ], new DateRangeValidator(maxYearsPast: 30, futureDateBufferDays: 0, now: now));
         var r = chain.TryExtract(new MediaFile("x.jpg", 1, "jpg"));
@@ -78,8 +78,8 @@ public class ExtractorChainTests
     [Fact]
     public void FileSystem禁用时不得使用mtime()
     {
-        // 文件系统提取器默认禁用：仅 mtime 可用的文件必须返回 null（回归保护）
-        var cfg = new ExtractionConfig(); // 默认 FileSystem.Enabled = false
+        
+        var cfg = new ExtractionConfig(); 
         var chain = ExtractorChain.FromConfig(cfg, PatternsStore.GetBuiltinPatterns());
 
         using var dir = new TempDir("mo-chain");
@@ -87,13 +87,13 @@ public class ExtractorChainTests
             var path = Path.Combine(dir, "scan_no_date.tif");
             File.WriteAllText(path, "x");
             File.SetLastWriteTimeUtc(path, new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc));
-            // 文件系统提取器读 IMediaSource.ModifiedTime（扫描时预取），需携带源端抽象
+            
             var media = new MediaFile(path, 1, "tif") { Source = new LocalMediaSource(path) };
 
             var result = chain.TryExtract(media);
             Assert.Null(result);
 
-            // 启用后应命中 mtime
+            
             cfg.Extractors.First(e => e.Name == "FileSystem").Enabled = true;
             var chain2 = ExtractorChain.FromConfig(cfg, PatternsStore.GetBuiltinPatterns());
             var result2 = chain2.TryExtract(media);

@@ -38,7 +38,7 @@ public class OrganizeSessionTests
         s.SetResult(Result(), @"D:\out");
         Assert.Equal("2024/01/15/a.jpg", s.CurrentPlan!.Files[0].RelativeTarget);
 
-        // 改为按月 → 计划立即重建（修复"改分级后执行旧计划"bug 的回归测试）
+        
         s.Level = ClassificationLevel.Month;
         Assert.Equal("2024/01/a.jpg", s.CurrentPlan!.Files[0].RelativeTarget);
     }
@@ -86,8 +86,8 @@ public class AppStateNotifyTests
     }
 }
 
-// 原名 PatternInferrerTests 与 PatternInferrerTests.cs 的同名类冲突（CS0101，提交 7beb8ae 遗留），
-// 此处专注 Infer 手工模式推断，另一文件专注 GenerateVariantRegex 生成链路。
+
+
 public class PatternInferrerInferTests
 {
     [Fact]
@@ -129,7 +129,7 @@ public class PatternInferrerInferTests
         };
         var p = PatternInferrer.GenerateFromMarks("mm_20240115", cells);
         Assert.NotNull(p);
-        // 与参考实现 magic_tools.py 一致：未标记间隙用 (?:.*) 通配，^...$ 锚定
+        
         Assert.Equal(@"^(?:.*)(\d{4})(\d{2})(\d{2})$", p!.Pattern);
         Assert.Equal(1, p.GroupMapping["year"]);
         Assert.Equal(3, p.GroupMapping["day"]);
@@ -140,7 +140,7 @@ public class PatternInferrerInferTests
     {
         var samples = new[] { "mm_export1718012345678.jpg", "mm_export1718012398745.jpg", "mm_export1718012456123.jpg" };
         var regex = PatternInferrer.GenerateVariantRegex(samples);
-        // 公共前缀（mm 可能被量词化为 m{2}，等价但非字面量）+ 13 位时间戳 + .jpg；以样本全命中为准
+        
         Assert.Contains(@"\.jpg", regex);
         foreach (var s in samples)
             Assert.Matches(regex, s);

@@ -6,7 +6,7 @@ public enum LogLevel { Info, Warn, Error }
 
 public sealed record LogEntry(DateTimeOffset Timestamp, LogLevel Level, string Message);
 
-/// <summary>内存环形日志（上限可配，默认 1000 条）。GUI 订阅 EntryAdded 实时刷新。</summary>
+
 public sealed class AppLogger(int capacity = 1000)
 {
     private readonly ConcurrentQueue<LogEntry> _entries = new();

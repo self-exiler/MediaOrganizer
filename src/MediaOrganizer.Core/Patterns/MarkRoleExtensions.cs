@@ -1,6 +1,6 @@
 namespace MediaOrganizer.Core.Patterns;
 
-/// <summary>MarkRole 扩展方法：角色标签文本统一定义，消除 MagicToolsViewModel 和 MarkableCharVM 中的重复。</summary>
+
 public static class MarkRoleExtensions
 {
     public static string Label(this MarkRole role) => role switch

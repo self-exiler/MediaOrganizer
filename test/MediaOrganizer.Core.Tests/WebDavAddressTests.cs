@@ -4,6 +4,17 @@ namespace MediaOrganizer.Core.Tests;
 
 public class WebDavAddressTests
 {
+    [Theory]
+    [InlineData("https://name:private@server.example/path")]
+    [InlineData("https://server.example/dav?key=private")]
+    [InlineData("https://server.example/dav#private")]
+    [InlineData("ftp://server.example/private")]
+    public void 不接受会泄露凭据或被丢弃的地址部分(string address)
+    {
+        var error = Assert.Throws<ArgumentException>(() => WebDavAddress.Sanitize(address));
+        Assert.DoesNotContain("private", error.Message);
+    }
+
     [Fact]
     public void 剔除零宽字符且中文路径保持()
     {
@@ -66,7 +77,7 @@ public class WebDavAddressTests
     [Fact]
     public void 含污染字符的地址可构造WebDavFileStorage()
     {
-        // 旧配置防御：构造器内部清洗，不应抛出
+        
         using var storage = new WebDavFileStorage("http://\uFEFF132.145.99.231:5244\u200B/dav/图片", "u", "p");
         Assert.NotNull(storage);
     }
@@ -74,7 +85,7 @@ public class WebDavAddressTests
     [Fact]
     public void Server属性必须是含scheme的完整URI()
     {
-        // 库内部 new UriBuilder(Server)：赋裸主机名会在首个请求抛 UriFormatException（BadUriFormat）
+        
         using var storage = new WebDavFileStorage("http://192.168.1.9:19000/", "u", "p");
         var client = typeof(WebDavFileStorage)
             .GetField("_client", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!

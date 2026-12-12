@@ -4,10 +4,10 @@ using MediaOrganizer.Shared.ViewModels;
 
 namespace MediaOrganizer.Android.Views;
 
-/// <summary>
-/// 整理工作台：目录选取 → 操作参数 → 分析 → 统计摘要 → 执行（FR-A4/A5，对齐原型三步指示与三态布局）。
-/// 步骤指示（选目录/分析/执行）的状态类由 code-behind 根据 VM 的 IsBusy/HasResult/SourceDir 刷新。
-/// </summary>
+
+
+
+
 public partial class WorkbenchView : UserControl
 {
     public WorkbenchView()
@@ -36,7 +36,7 @@ public partial class WorkbenchView : UserControl
             UpdateSteps();
     }
 
-    /// <summary>步骤状态：1 选目录（有源目录=done，否则 cur）；2 分析（HasResult=done，IsBusy=cur）；3 执行（HasResult=cur）。</summary>
+    
     private void UpdateSteps()
     {
         var vm = _vm;
@@ -64,7 +64,7 @@ public partial class WorkbenchView : UserControl
         }
     }
 
-    /// <summary>「查看失败 →」跳转失败文件页（经 App 主 VM 导航）。</summary>
+    
     private void OnViewFailed(object? sender, RoutedEventArgs e)
         => App.Main?.NavigateCommand.Execute(1);
 }

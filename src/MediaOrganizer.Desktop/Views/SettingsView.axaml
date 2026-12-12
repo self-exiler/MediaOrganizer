@@ -148,7 +148,7 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <!-- 内联编辑/新建表单 -->
+                                
                                 <Border IsVisible="{Binding EditingNetwork}" CornerRadius="6" Padding="12"
                                         Background="{DynamicResource SystemControlBackgroundBaseLowBrush}">
                                     <StackPanel Spacing="8">

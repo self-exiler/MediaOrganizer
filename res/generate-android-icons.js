@@ -1,10 +1,10 @@
-/**
- * 将 /res 下的 SVG 图标渲染为 Android 启动器图标资源。
- * 运行前需安装 sharp：
- *   npm install sharp
- * 然后（以项目根目录为工作目录）：
- *   node res/generate-android-icons.js
- */
+
+
+
+
+
+
+
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');

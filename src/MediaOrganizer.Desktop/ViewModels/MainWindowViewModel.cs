@@ -2,7 +2,6 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MediaOrganizer.Core;
 using MediaOrganizer.Core.Configuration;
-using MediaOrganizer.Core.Extraction;
 using MediaOrganizer.Core.Logging;
 using MediaOrganizer.Core.Platforms;
 using MediaOrganizer.Desktop.Icons;
@@ -15,7 +14,7 @@ namespace MediaOrganizer.Desktop.ViewModels;
 
 public sealed record NavItem(string Title, Geometry Icon, ViewModelBase ViewModel);
 
-/// <summary>主窗口：左侧导航 + 各功能页。共享 VM（工作台/失败文件/报告/设置）来自 MediaOrganizer.Shared。</summary>
+
 public partial class MainWindowViewModel : ViewModelBase
 {
     private readonly AppLogger _logger;
@@ -29,7 +28,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public ReportViewModel Report { get; }
     public LogsViewModel Logs { get; }
 
-    /// <summary>当前配置（供主窗口应用窗口尺寸等）。</summary>
+    
     public AppConfig Config => State.Config;
 
     public ObservableCollection<NavItem> NavItems { get; } = [];
@@ -49,7 +48,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
         State = AppState.Load(configPath, patternsPath);
         _logger = new AppLogger();
-        // 配置加载异常不得静默（AppState 契约）：落日志提醒，损坏副本保留隔离路径供人工恢复
+        PlatformServices.Current = new PlatformServices
+        {
+            Credentials = new DesktopCredentialCrypto(),
+            LogSink = _logger.Info
+        };
+        
         if (State.LoadError is not null)
             _logger.Warn($"配置文件加载异常，已回退默认值：{State.LoadError}");
         if (State.QuarantinedConfigPath is not null)
@@ -58,7 +62,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _logger.Warn($"损坏的模式文件已隔离至：{State.QuarantinedPatternsPath}");
         ThemeHelper.Apply(State.Config.General.Theme);
 
-        // 桌面平台服务注入共享 VM：目录选取/另存为/确认/系统打开/缩略图
+        
         var folderPicker = new DesktopFolderPicker();
         Workbench = new WorkbenchViewModel(
             State, _logger, folderPicker,
@@ -71,17 +75,14 @@ public partial class MainWindowViewModel : ViewModelBase
         Report = new ReportViewModel(new DesktopFileSaver());
         Logs = new LogsViewModel(_logger);
 
-        // 事件总线：分析完成 → 失败文件/报告刷新；规则或配置变更 → 工作台重建提取链
-        Workbench.AnalysisCompleted += result =>
+        
+        Workbench.AnalysisChanged += result =>
         {
             FailedFiles.Refresh(result);
-            Report.Set(result, State.Config.Paths.OutputDir, Workbench.LastReportText); // 复用 Session 报告，避免重复分组统计
-            MagicTools.LoadFromAnalysisResult(result); // FR-7.1：魔术工具可用最近分析结果作样本
+            if (result is null) return;
+            Report.Set(result, State.Config.Paths.OutputDir, Workbench.LastReportText); 
+            MagicTools.LoadFromAnalysisResult(result); 
         };
-        State.ChainChanged += Workbench.RebuildChain; // 仅提取链相关变更重建；网络位置等持久化变更不作废分析结果
-        State.Changed += Workbench.ReloadPathsFromConfig; // 恢复出厂等重置后回读路径，避免旧目录写回配置
-        State.Changed += () => FailedFiles.PendingDir = State.Config.Paths.PendingDir;
-        State.Changed += Workbench.ReloadOutputTargets; // 网络位置增删 → 工作台目标下拉刷新
         FailedFiles.NavigateToMagic += names =>
         {
             MagicTools.LoadSamples(names);

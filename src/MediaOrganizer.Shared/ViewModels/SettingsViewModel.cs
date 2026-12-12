@@ -2,8 +2,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaOrganizer.Core;
 using MediaOrganizer.Core.Configuration;
+using MediaOrganizer.Core.Platforms;
 using MediaOrganizer.Core.Security;
 using MediaOrganizer.Core.Storage;
+using MediaOrganizer.Shared.Services;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 
@@ -13,7 +15,7 @@ public partial class ExtractorSettingVM : ObservableObject
 {
     public required string Name { get; init; }
 
-    /// <summary>展示名（移动端设置页用；桌面亦可用）。</summary>
+    
     public string DisplayLabel => Name switch
     {
         "Exif" => "EXIF 提取器",
@@ -29,7 +31,7 @@ public partial class ExtractorSettingVM : ObservableObject
     private double _weight;
 }
 
-/// <summary>网络位置列表项（FR-10/FR-A8.3）。</summary>
+
 public sealed class NetworkProfileVM
 {
     public required NetworkProfile Source { get; init; }
@@ -37,16 +39,16 @@ public sealed class NetworkProfileVM
     public string TypeLabel => Source.Type == NetworkType.Smb ? "SMB" : "WebDAV";
     public string Address => Source.Address;
 
-    /// <summary>桌面端沿用的文本标签（含 ✓ 字形前缀），由下方拆分属性组合。</summary>
+    
     public string VerifiedLabel => (IsVerified ? "✓ " : "") + VerifiedTimeText;
 
-    /// <summary>Android 端拆分：✓ 用矢量图标渲染（自打包字体不保证含有该字形，审查报告3 F5）。</summary>
+    
     public bool IsVerified => Source.LastVerifiedAt is not null;
 
     public string VerifiedTimeText => Source.LastVerifiedAt is { } t ? $"{t:yyyy-MM-dd HH:mm}" : "未验证";
 }
 
-/// <summary>文件名模式列表项（设置 → 文件名模式）。</summary>
+
 public partial class PatternSettingVM : ObservableObject
 {
     private readonly PatternDefinition _source;
@@ -62,12 +64,12 @@ public partial class PatternSettingVM : ObservableObject
     public double Weight => _source.Weight;
     public string Source => _source.Builtin ? "内置" : "自定义";
 
-    /// <summary>忽略的捕获组号（FR-3.1），为空时显示「无」。</summary>
+    
     public string IgnoredGroupsText => _source.IgnoredGroups.Count == 0
         ? "无"
         : string.Join(",", _source.IgnoredGroups);
 
-    /// <summary>时间戳位数（10/13/16），非时间戳模式显示「-」。</summary>
+    
     public string TimestampLengthText => _source.TimestampLength?.ToString() ?? "-";
 
     [ObservableProperty]
@@ -75,22 +77,23 @@ public partial class PatternSettingVM : ObservableObject
 
     partial void OnEnabledChanged(bool value)
     {
-        _source.Enabled = value; // 即时写回共享模式集合
+        _source.Enabled = value; 
     }
 }
 
-/// <summary>
-/// 设置：提取器 / 文件名模式 / 网络位置 / 扫描参数（双端共享）。
-/// 主题应用经注入委托（桌面 ThemeHelper；Android 侧可为空）。
-/// </summary>
+
+
+
+
 public partial class SettingsViewModel : ViewModelBase
 {
     private readonly AppState _state;
     private readonly AppConfig _config;
     private readonly List<PatternDefinition> _patterns;
     private readonly Action<string>? _applyTheme;
+    private readonly IQrScanner? _qrScanner;
 
-    // 变更通知统一走 _state.NotifyChanged()
+    
     public event Action? NavigateToMagic;
 
     public ObservableCollection<ExtractorSettingVM> Extractors { get; } = [];
@@ -100,7 +103,7 @@ public partial class SettingsViewModel : ViewModelBase
     public string[] ThemeOptions { get; } = ["跟随系统", "浅色", "深色"];
     public string[] NetworkTypeOptions { get; } = ["SMB（\\\\服务器\\共享名）", "WebDAV（https://…）"];
 
-    /// <summary>数值下拉选项（Android 设置页直绑 SelectedValue；桌面用 NumericUpDown 不受影响）。</summary>
+    
     public sealed record IntOption(int Value, string Label)
     {
         public override string ToString() => Label;
@@ -114,14 +117,18 @@ public partial class SettingsViewModel : ViewModelBase
     public static IReadOnlyList<IntOption> ExecParallelOptions { get; } =
         [new(0, "自动（本地 2 / 网络 4）"), new(1, "1"), new(2, "2"), new(4, "4")];
 
-    // ---- 网络位置内联编辑表单状态 ----
-    private NetworkProfile? _editingProfile; // null = 新建
+    
+    private NetworkProfile? _editingProfile; 
 
-    /// <summary>批量回读配置中：OnXxxChanged 只写回 config，不落盘不发事件（初始化由调用方统一 SaveAll）。</summary>
+    
     private bool _loading;
 
     [ObservableProperty]
     private bool _editingNetwork;
+
+    
+    [ObservableProperty]
+    private bool _hasQrScanner;
 
     [ObservableProperty]
     private string _editName = "";
@@ -141,7 +148,7 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private string _networkHint = "";
 
-    /// <summary>连接测试忙碌态：防重入 + 供 UI 展示“正在测试”。</summary>
+    
     [ObservableProperty]
     private bool _isTestingNetwork;
 
@@ -181,12 +188,14 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private string _patternSummary = "";
 
-    public SettingsViewModel(AppState state, Action<string>? applyTheme = null)
+    public SettingsViewModel(AppState state, Action<string>? applyTheme = null, IQrScanner? qrScanner = null)
     {
         _state = state;
         _config = state.Config;
         _patterns = state.Patterns;
         _applyTheme = applyTheme;
+        _qrScanner = qrScanner;
+        HasQrScanner = qrScanner is not null;
 
         LoadFromConfig();
 
@@ -195,48 +204,27 @@ public partial class SettingsViewModel : ViewModelBase
         RefreshNetworkProfiles();
     }
 
-    private void LoadFromConfig(bool notify = false)
+    private void LoadFromConfig()
     {
-        if (notify)
+        
+        _loading = true;
+        try
         {
-            // 走属性赋值触发 PropertyChanged 刷新绑定，
-            // 但批量赋值期间静音落盘/通知副作用——由调用方（Initialize）统一保存一次
-            _loading = true;
-            try
-            {
-                MaxYearsPast = _config.Extraction.MaxYearsPast;
-                FutureDateBufferDays = _config.Extraction.FutureDateBufferDays;
-                ProgressInterval = _config.Scan.ProgressInterval;
-                PreviewSize = _config.General.PreviewSize;
-                ThemeIndex = ThemeIndexFromName(_config.General.Theme);
-                WindowSize = _config.General.WindowSize;
-                SupportedFormatsText = string.Join(", ", _config.Scan.SupportedFormats);
-                ScanAllFiles = _config.Scan.ScanAllFiles;
-                MaxDegreeOfParallelism = _config.Scan.MaxDegreeOfParallelism;
-                ExecutionParallelism = _config.Execute.MaxDegreeOfParallelism;
-            }
-            finally { _loading = false; }
+            MaxYearsPast = _config.Extraction.MaxYearsPast;
+            FutureDateBufferDays = _config.Extraction.FutureDateBufferDays;
+            ProgressInterval = _config.Scan.ProgressInterval;
+            PreviewSize = _config.General.PreviewSize;
+            ThemeIndex = ThemeIndexFromName(_config.General.Theme);
+            WindowSize = _config.General.WindowSize;
+            SupportedFormatsText = string.Join(", ", _config.Scan.SupportedFormats);
+            ScanAllFiles = _config.Scan.ScanAllFiles;
+            MaxDegreeOfParallelism = _config.Scan.MaxDegreeOfParallelism;
+            ExecutionParallelism = _config.Execute.MaxDegreeOfParallelism;
         }
-        else
-        {
-            // 初始化直接写 backing field 是刻意的：走生成属性会触发 OnXxxChanged 的即时落盘/提示副作用；
-            // 故在此范围内静默 MVVMTK0034（此时尚未绑定，无需通知）。
-#pragma warning disable MVVMTK0034
-            _maxYearsPast = _config.Extraction.MaxYearsPast;
-            _futureDateBufferDays = _config.Extraction.FutureDateBufferDays;
-            _progressInterval = _config.Scan.ProgressInterval;
-            _previewSize = _config.General.PreviewSize;
-            _themeIndex = ThemeIndexFromName(_config.General.Theme);
-            _windowSize = _config.General.WindowSize;
-            _supportedFormatsText = string.Join(", ", _config.Scan.SupportedFormats);
-            _scanAllFiles = _config.Scan.ScanAllFiles;
-            _maxDegreeOfParallelism = _config.Scan.MaxDegreeOfParallelism;
-            _executionParallelism = _config.Execute.MaxDegreeOfParallelism;
-#pragma warning restore MVVMTK0034
-        }
+        finally { _loading = false; }
     }
 
-    /// <summary>按当前配置重建提取器列表。重建前先解绑旧 VM 的 PropertyChanged，避免重复/残留订阅。</summary>
+    
     private void RefreshExtractors()
     {
         foreach (var vm in Extractors) vm.PropertyChanged -= OnExtractorChanged;
@@ -244,7 +232,7 @@ public partial class SettingsViewModel : ViewModelBase
         foreach (var s in _config.Extraction.Extractors)
         {
             var vm = new ExtractorSettingVM { Name = s.Name, Enabled = s.Enabled, Weight = s.Weight };
-            vm.PropertyChanged += OnExtractorChanged;   // 勾选/权重即时写回配置
+            vm.PropertyChanged += OnExtractorChanged;   
             Extractors.Add(vm);
         }
     }
@@ -256,25 +244,27 @@ public partial class SettingsViewModel : ViewModelBase
             NetworkProfiles.Add(new NetworkProfileVM { Source = p });
     }
 
-    // ---- 初始化默认配置 ----
+    
 
     [RelayCommand]
     private void Initialize()
     {
+        _persistCts?.Cancel();
+        _persistCts = null;
         ResetConfigToDefaults(_config);
-        RestoreDefaultPatternsCommand.Execute(null);
-        LoadFromConfig(notify: true); // 刷新设置页已绑定控件的显示值
-        RefreshExtractors();          // 提取器列表指向新的默认配置，避免界面与配置长期打架
+        MergeBuiltinPatterns();
+        LoadFromConfig();
+        _applyTheme?.Invoke(_config.General.Theme);
+        RefreshExtractors();
         _state.SaveAll();
         SaveHint = "已恢复默认配置与内置文件名模式";
-        _state.NotifyChanged();
     }
 
     private static void ResetConfigToDefaults(AppConfig config)
     {
-        // AppConfig 各子配置的默认值与此处的重置值完全一致，
-        // 直接用 new() 覆盖即可，避免逐字段手写维护两份默认值。
-        // 注意：网络位置不随初始化清除，避免误删用户配置。
+        
+        
+        
         var defaults = new AppConfig();
         config.General = defaults.General;
         config.Paths = defaults.Paths;
@@ -283,7 +273,7 @@ public partial class SettingsViewModel : ViewModelBase
         config.Execute = defaults.Execute;
     }
 
-    // ---- 网络位置管理（FR-10/FR-A8.3）----
+    
 
     [RelayCommand]
     private void BeginAddNetwork()
@@ -306,9 +296,71 @@ public partial class SettingsViewModel : ViewModelBase
         EditTypeIndex = vm.Source.Type == NetworkType.Smb ? 0 : 1;
         EditAddress = vm.Source.Address;
         EditUsername = vm.Source.Username;
-        EditPassword = string.IsNullOrEmpty(vm.Source.Password) ? "" : "••••••（留空则不修改）";
-        NetworkHint = "";
+        EditPassword = "";
+        NetworkHint = "密码留空则保留原密码；更换服务器或账号时请重新输入";
         EditingNetwork = true;
+    }
+
+    
+    
+    
+    
+    [RelayCommand]
+    private async Task ScanImportAsync(QrScanSource source)
+    {
+        if (_qrScanner is null) return;
+
+        string? raw;
+        try
+        {
+            raw = await _qrScanner.ScanAsync(source);
+        }
+        catch (Exception ex)
+        {
+            NetworkHint = $"扫码失败：{ex.Message}";
+            return;
+        }
+        if (raw is null) { NetworkHint = "已取消扫码"; return; }
+
+        if (!ShareQr.TryParse(raw, out var payload, out var error))
+        {
+            NetworkHint = error ?? "二维码内容无效";
+            return;
+        }
+
+        NetworkProfile profile;
+        try
+        {
+            profile = ShareQr.ToNetworkProfile(payload);
+        }
+        catch (ArgumentException ex)
+        {
+            NetworkHint = ex.Message;
+            return;
+        }
+
+        _editingProfile = null;
+        EditName = UniqueNetworkName(profile.Name);
+        EditTypeIndex = profile.Type == NetworkType.Smb ? 0 : 1;
+        EditAddress = profile.Address;
+        EditUsername = profile.Username;
+        EditPassword = "";
+        
+        var hint = $"二维码不含密码，请输入 {profile.Username} 的密码并测试连接后保存";
+        if (profile.Type == NetworkType.WebDav)
+            hint += "；二维码地址为 http 方案，若服务器在 HTTPS 反代后请自行改为 https://";
+        NetworkHint = hint;
+        EditingNetwork = true;
+    }
+
+    
+    private string UniqueNetworkName(string baseName)
+    {
+        var name = baseName;
+        var i = 2;
+        while (_config.NetworkProfiles.Any(p => p.Name == name))
+            name = $"{baseName} {i++}";
+        return name;
     }
 
     [RelayCommand]
@@ -330,14 +382,16 @@ public partial class SettingsViewModel : ViewModelBase
         if (profile is null) return;
         var (ok, message) = await RunConnectionTestAsync(profile);
         NetworkHint = ok ? $"✓ {message}" : $"✗ {message}";
-        if (ok && _editingProfile is not null)
+        if (ok && _editingProfile is { } saved && saved.Type == profile.Type
+            && saved.Address == profile.Address && saved.Username == profile.Username && saved.Password == profile.Password)
         {
-            _editingProfile.LastVerifiedAt = DateTimeOffset.Now;
+            saved.LastVerifiedAt = DateTimeOffset.Now;
+            _state.SaveConfig(notifyChanged: false);
             RefreshNetworkProfiles();
         }
     }
 
-    /// <summary>列表行「测试」：直接测试该条已保存的配置（不经过编辑表单）。</summary>
+    
     [RelayCommand]
     private async Task TestProfileAsync(NetworkProfileVM vm)
     {
@@ -351,10 +405,10 @@ public partial class SettingsViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// 统一的连接测试入口：忙碌态防重入 + 30s 超时；
-    /// 经 Task.Run 移出 UI 线程——SMB 的 TCP+NTLM 登录是同步阻塞，直接 await 会冻结界面直到 OS 超时。
-    /// </summary>
+    
+    
+    
+    
     private async Task<(bool Ok, string Message)> RunConnectionTestAsync(NetworkProfile profile, string label = "")
     {
         if (IsTestingNetwork) return (false, "正在测试其他连接，请稍候");
@@ -362,6 +416,8 @@ public partial class SettingsViewModel : ViewModelBase
         NetworkHint = string.IsNullOrEmpty(label) ? "正在测试连接…" : $"正在测试{label}…";
         try
         {
+            if (!await PlatformServices.Current.EnsureNetworkAccessAsync(profile))
+                return (false, "未获局域网权限，请在系统设置中允许访问本地网络后重试");
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             return await Task.Run(() => StorageFactory.TestConnectionAsync(profile, cts.Token), cts.Token);
         }
@@ -393,20 +449,23 @@ public partial class SettingsViewModel : ViewModelBase
         }
         else
         {
-            // 编辑改名时同样查重（不得撞上其他条目）
+            
             if (existing is not null && !ReferenceEquals(existing, _editingProfile))
             { NetworkHint = $"名称「{profile.Name}」已存在"; return; }
-            // 验证状态已由 BuildEditProfile 携带；密码的保留/更新也在其中处理，此处只做替换
+            
             var idx = _config.NetworkProfiles.IndexOf(_editingProfile);
-            if (idx >= 0) _config.NetworkProfiles[idx] = profile;
-            // 当前选中目标被改名时必须同步引用，否则 ReloadOutputTargets 按旧名找不到 profile，
-            // UI 退回本地而执行仍按旧名抛异常（走查 #8）
+            if (idx < 0) { NetworkHint = "原网络位置已删除，请重新添加"; return; }
+            _config.NetworkProfiles[idx] = profile;
+            
+            
             if (_config.Paths.OutputNetworkProfile == _editingProfile.Name && profile.Name != _editingProfile.Name)
                 _config.Paths.OutputNetworkProfile = profile.Name;
         }
 
         RefreshNetworkProfiles();
         EditingNetwork = false;
+        EditPassword = "";
+        _editingProfile = null;
         NetworkHint = $"已保存「{profile.Name}」；可在工作台选择该网络目标";
         _state.SaveConfig(notifyChanged: false);
         _state.NotifyChanged();
@@ -416,6 +475,8 @@ public partial class SettingsViewModel : ViewModelBase
     private void CancelNetwork()
     {
         EditingNetwork = false;
+        EditPassword = "";
+        _editingProfile = null;
         NetworkHint = "";
     }
 
@@ -427,9 +488,9 @@ public partial class SettingsViewModel : ViewModelBase
 
         var isNew = _editingProfile is null;
 
-        // WebDAV 地址清洗：手机端输入法/剪贴板常混入零宽字符、全角字符，
-        // 会污染主机名导致 DNS 解析失败（“hostname nor servename provided, or not known”）。
-        // 清洗后的规范形态回填输入框，用户所见即所存。
+        
+        
+        
         var address = EditAddress.Trim();
         if (EditTypeIndex == 1)
         {
@@ -445,10 +506,16 @@ public partial class SettingsViewModel : ViewModelBase
                 return null;
             }
         }
-        // 编辑态下占位符/留空 = 保留旧密码；其余情况（新建或输入新密码）一律加密存储。
-        // 旧实现编辑态恒用旧密码，导致修改密码永远不生效。
-        var keepOldPassword = !isNew && (string.IsNullOrWhiteSpace(EditPassword)
-            || EditPassword.StartsWith("••••••", StringComparison.Ordinal));
+        
+        var type = EditTypeIndex == 0 ? NetworkType.Smb : NetworkType.WebDav;
+        var keepOldPassword = !isNew && string.IsNullOrWhiteSpace(EditPassword);
+        var sameEndpoint = _editingProfile is { } old && old.Type == type
+            && old.Address == address && old.Username == EditUsername.Trim();
+        if (keepOldPassword && !sameEndpoint && !string.IsNullOrEmpty(_editingProfile!.Password))
+        {
+            NetworkHint = "网络位置或账号已变更，请重新输入密码";
+            return null;
+        }
         string storedPassword;
         try
         {
@@ -458,7 +525,7 @@ public partial class SettingsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            // 加密失败不得静默存空密码：给出可见提示并拒绝保存该条目
+            
             NetworkHint = $"密码无法加密存储：{ex.Message}";
             return null;
         }
@@ -466,21 +533,22 @@ public partial class SettingsViewModel : ViewModelBase
         return new NetworkProfile
         {
             Name = EditName.Trim(),
-            Type = EditTypeIndex == 0 ? NetworkType.Smb : NetworkType.WebDav,
+            Type = type,
             Address = address,
             Username = EditUsername.Trim(),
             Password = storedPassword,
-            LastVerifiedAt = _editingProfile?.LastVerifiedAt
+            LastVerifiedAt = sameEndpoint && keepOldPassword ? _editingProfile?.LastVerifiedAt : null
         };
     }
 
     private void RefreshPatterns()
     {
+        foreach (var previous in Patterns) previous.PropertyChanged -= OnPatternChanged;
         Patterns.Clear();
         foreach (var p in _patterns)
         {
             var vm = new PatternSettingVM(p);
-            vm.PropertyChanged += OnPatternChanged;    // 启停即时生效
+            vm.PropertyChanged += OnPatternChanged;    
             Patterns.Add(vm);
         }
         PatternSummary = $"{_patterns.Count} 条 · {_patterns.Count(p => p.Enabled)} 启用";
@@ -490,8 +558,9 @@ public partial class SettingsViewModel : ViewModelBase
     {
         if (sender is not PatternSettingVM vm) return;
         PatternSummary = $"{_patterns.Count} 条 · {_patterns.Count(p => p.Enabled)} 启用";
-        SaveHint = $"「{vm.Name}」启用状态已即时生效并保存";
-        DebouncePersist(_state.SavePatterns); // SavePatterns 自带 Changed + ChainChanged
+        
+        _state.SavePatterns();
+        SaveHint = $"「{vm.Name}」启用状态已保存";
     }
 
     [RelayCommand]
@@ -506,7 +575,14 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     private void RestoreDefaultPatterns()
     {
-        // 内置模式回到出厂清单：缺失的补回，已存在但被禁用/改过的也重置为出厂值；自定义模式保留
+        MergeBuiltinPatterns();
+        _state.SavePatterns();
+        SaveHint = "已恢复全部内置模式并保存";
+    }
+
+    private void MergeBuiltinPatterns()
+    {
+        
         foreach (var builtin in PatternsStore.GetBuiltinPatterns())
         {
             var idx = _patterns.FindIndex(p => p.Name == builtin.Name);
@@ -514,37 +590,49 @@ public partial class SettingsViewModel : ViewModelBase
             else _patterns.Add(builtin);
         }
         RefreshPatterns();
-        SaveHint = "已恢复全部内置模式并保存";
-        _state.SavePatterns();
     }
 
     [RelayCommand]
     private void OpenMagicTools() => NavigateToMagic?.Invoke();
 
-    /// <summary>提取器开关/权重即时生效：写回共享配置并通知工作台（无需点保存配置）。</summary>
     private CancellationTokenSource? _persistCts;
+    private string _pendingHint = "";
 
-    /// <summary>300ms 防抖落盘：勾选/滑块/输入框连续变更合并为一次写文件（走查 #16）。
-    /// 代价：停止操作 300ms 内退出应用，最后一次改动可能未落盘。</summary>
-    private void DebouncePersist(Action save)
+    
+    private void Persist(string hint, bool invalidateAnalysis = false)
     {
+        if (invalidateAnalysis) _state.NotifyChainChanged();
         _persistCts?.Cancel();
         _persistCts = new CancellationTokenSource();
-        var token = _persistCts.Token;
-        _ = Task.Run(async () =>
+        _pendingHint = hint;
+        SaveHint = "正在保存设置…";
+        _ = PersistAfterDelayAsync(_persistCts);
+    }
+
+    private async Task PersistAfterDelayAsync(CancellationTokenSource pending)
+    {
+        using (pending)
         {
-            try { await Task.Delay(300, token); }
+            try { await Task.Delay(300, pending.Token); }
             catch (OperationCanceledException) { return; }
-            try
-            {
-                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(save);
-            }
-            catch (Exception ex)
-            {
-                // fire-and-forget：异常必须自行记录，否则成为未观察任务异常
-                System.Diagnostics.Debug.WriteLine($"[Settings] 防抖落盘失败：{ex.Message}");
-            }
-        });
+            if (ReferenceEquals(pending, _persistCts)) FlushPendingConfig();
+        }
+    }
+
+    public void FlushPendingConfig()
+    {
+        if (_persistCts is null) return;
+        _persistCts.Cancel();
+        _persistCts = null;
+        try
+        {
+            _state.SaveConfig(notifyChanged: false);
+            SaveHint = _pendingHint;
+        }
+        catch (Exception ex)
+        {
+            SaveHint = $"设置保存失败：{ex.Message}";
+        }
     }
 
     private void OnExtractorChanged(object? sender, PropertyChangedEventArgs e)
@@ -555,119 +643,89 @@ public partial class SettingsViewModel : ViewModelBase
 
         setting.Enabled = vm.Enabled;
         setting.Weight = vm.Weight;
-        SaveHint = $"「{vm.Name}」{Describe(e.PropertyName)}已即时生效并保存";
-
-        // 滑块已 SnapToTick 0.1，拖满量程仍触发 ~20 次本回调；统一走 300ms 防抖落盘
-        DebouncePersist(() =>
-        {
-            _state.SaveConfig(notifyChanged: false);
-            _state.NotifyChainChanged(); // 提取器权重/开关影响提取链
-        });
+        Persist($"「{vm.Name}」{Describe(e.PropertyName)}已保存", invalidateAnalysis: true);
     }
 
     private static string Describe(string? property)
         => property == nameof(ExtractorSettingVM.Weight) ? "权重" : "启用状态";
 
-    // ---- 配置项变更实时保存 ----
-
-    /// <summary>变更影响面分类（决定落盘后发哪类事件）。</summary>
-    private enum ConfigChange
-    {
-        /// <summary>仅落盘，不发事件（执行偏好等，调用时无 UI 订阅者需要刷新）。</summary>
-        Silent,
-        /// <summary>落盘 + Changed（UI 刷新类，如扫描开关）。</summary>
-        Ui,
-        /// <summary>落盘 + Changed + ChainChanged（提取链/白名单/年限等，工作台重建链）。</summary>
-        Chain
-    }
-
-    /// <summary>统一落盘样板（精简项：原先十几个 OnXxxChanged 各写一遍）。</summary>
-    private void Persist(string hint, ConfigChange kind)
-    {
-        DebouncePersist(() => _state.SaveConfig(notifyChanged: false));
-        switch (kind)
-        {
-            case ConfigChange.Ui: _state.NotifyChanged(); break;
-            case ConfigChange.Chain: _state.NotifyChainChanged(); break;
-        }
-        SaveHint = hint;
-    }
+    
 
     partial void OnMaxYearsPastChanged(int value)
     {
-        _config.Extraction.MaxYearsPast = value;
         if (_loading) return;
-        Persist("最多追溯年限已保存", ConfigChange.Chain);
+        _config.Extraction.MaxYearsPast = value;
+        Persist("最多追溯年限已保存", invalidateAnalysis: true);
     }
 
     partial void OnFutureDateBufferDaysChanged(int value)
     {
-        _config.Extraction.FutureDateBufferDays = value;
         if (_loading) return;
-        Persist("未来缓冲天数已保存", ConfigChange.Chain);
+        _config.Extraction.FutureDateBufferDays = value;
+        Persist("未来缓冲天数已保存", invalidateAnalysis: true);
     }
 
     partial void OnProgressIntervalChanged(int value)
     {
-        _config.Scan.ProgressInterval = value;
         if (_loading) return;
-        Persist("进度间隔已保存", ConfigChange.Silent);
+        _config.Scan.ProgressInterval = value;
+        Persist("进度间隔已保存");
     }
 
     partial void OnMaxDegreeOfParallelismChanged(int value)
     {
-        _config.Scan.MaxDegreeOfParallelism = value;
         if (_loading) return;
-        Persist("扫描并发数已保存", ConfigChange.Silent);
+        _config.Scan.MaxDegreeOfParallelism = value;
+        Persist("扫描并发数已保存");
     }
 
     partial void OnExecutionParallelismChanged(int value)
     {
-        _config.Execute.MaxDegreeOfParallelism = value;
         if (_loading) return;
-        Persist("执行并发数已保存", ConfigChange.Silent);
+        _config.Execute.MaxDegreeOfParallelism = value;
+        Persist("执行并发数已保存");
     }
 
     partial void OnScanAllFilesChanged(bool value)
     {
-        _config.Scan.ScanAllFiles = value;
         if (_loading) return;
-        Persist("扫描所有文件选项已保存", ConfigChange.Ui);
+        _config.Scan.ScanAllFiles = value;
+        Persist("扫描所有文件选项已保存", invalidateAnalysis: true);
     }
 
     partial void OnSupportedFormatsTextChanged(string value)
     {
+        if (_loading) return;
         _config.Scan.SupportedFormats = value
             .Split(',', '，', ' ', ';')
             .Select(s => s.Trim().TrimStart('.'))
             .Where(s => s.Length > 0)
             .ToList();
-        if (_loading) return;
-        Persist("扩展名白名单已保存", ConfigChange.Chain);
+        Persist("扩展名白名单已保存", invalidateAnalysis: true);
     }
 
-    /// <summary>主题切换即时生效（不等保存）。桌面注入 ThemeHelper.Apply；Android 侧可为空。</summary>
+    
     partial void OnThemeIndexChanged(int value)
     {
+        if (_loading) return;
         var theme = ThemeNameFromIndex(value);
         _config.General.Theme = theme;
         _applyTheme?.Invoke(theme);
-        if (_loading) return;
-        Persist("主题已保存", ConfigChange.Silent);
+        Persist("主题已保存");
     }
 
     partial void OnWindowSizeChanged(string value)
     {
-        _config.General.WindowSize = string.IsNullOrWhiteSpace(value) ? "1280x760" : value.Trim();
         if (_loading) return;
-        Persist("窗口尺寸已保存", ConfigChange.Silent);
+        _config.General.WindowSize = string.IsNullOrWhiteSpace(value) ? "1280x760" : value.Trim();
+        Persist("窗口尺寸已保存");
     }
 
     partial void OnPreviewSizeChanged(int value)
     {
-        _config.General.PreviewSize = value;
         if (_loading) return;
-        Persist("预览图大小已保存", ConfigChange.Silent);
+        _config.General.PreviewSize = value;
+        Persist("预览图大小已保存");
     }
 
     private static readonly string[] ThemeNames = ["Default", "Light", "Dark"];

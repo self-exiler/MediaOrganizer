@@ -2,7 +2,7 @@ using Android.App;
 
 namespace MediaOrganizer.Android.Platforms;
 
-/// <summary>通知渠道定义：Application.OnCreate 时创建（渠道重要性创建后不可改，低优先级=常驻进度不响铃）。</summary>
+
 public static class NotificationChannels
 {
     public const string OrganizeChannelId = "organize";

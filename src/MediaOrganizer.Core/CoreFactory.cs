@@ -6,8 +6,8 @@ using MediaOrganizer.Core.Scanning;
 
 namespace MediaOrganizer.Core;
 
-/// <summary>服务组合工厂：把 Analyzer 的依赖（扫描器/提取链/并发度/进度间隔）在配置变化后重建。
-/// scanner / exifReader 可注入平台实现（Android：AndroidFileScanner / AndroidExifReader），默认本地实现。</summary>
+
+
 public static class CoreFactory
 {
     public static Analyzer CreateAnalyzer(

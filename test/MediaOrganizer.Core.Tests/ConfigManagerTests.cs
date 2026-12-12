@@ -4,6 +4,23 @@ namespace MediaOrganizer.Core.Tests;
 
 public class ConfigStoreTests
 {
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{\"Scan\":null}")]
+    [InlineData("{\"Extraction\":{\"Extractors\":[null]}}")]
+    [InlineData("{\"NetworkProfiles\":[null]}")]
+    [InlineData("{\"Execute\":{\"ExistAction\":99}}")]
+    public void 结构不完整的配置隔离后再用默认值(string json)
+    {
+        using var dir = new TempDir();
+        var config = Path.Combine(dir, "config.json");
+        File.WriteAllText(config, json);
+        var state = AppState.Load(config, Path.Combine(dir, "patterns.json"));
+        Assert.NotNull(state.LoadError);
+        Assert.Equal(json, File.ReadAllText(state.QuarantinedConfigPath!));
+        Assert.Equal(ExistAction.Skip, state.Config.Execute.ExistAction);
+    }
+
     [Fact]
     public void 配置往返保持默认值()
     {
@@ -39,7 +56,7 @@ public class ConfigStoreTests
         File.WriteAllText(path, "{ not valid json !!");
         try
         {
-            // JsonFileStore.Load 在解析失败时返回 null，调用方兜底为 new AppConfig()
+            
             var loaded = JsonFileStore.Load(path, AppJson.AppConfig) ?? new AppConfig();
             Assert.Equal(30, loaded.Extraction.MaxYearsPast);
         }
