@@ -11,7 +11,7 @@
 
 
     <ApplicationVersion>3</ApplicationVersion>
-    <ApplicationDisplayVersion>1.1.1</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>2.0.1</ApplicationDisplayVersion>
     <AndroidManifest>Properties\AndroidManifest.xml</AndroidManifest>
     
 
