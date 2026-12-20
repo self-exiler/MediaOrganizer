@@ -184,7 +184,7 @@ public partial class WorkbenchViewModel : ViewModelBase
             ReloadPathsFromConfig(); 
         else
             UpdateNetworkState();
-        _state.SaveConfig(notifyChanged: false);
+        _state.CommitConfig(AppStateChange.None);
     }
 
     private void UpdateNetworkState()
@@ -280,13 +280,13 @@ public partial class WorkbenchViewModel : ViewModelBase
     {
         InvalidateAnalysis("源目录已变更，请重新分析后再执行");
         _config.Paths.SourceDir = value;
-        if (!_suspendPersist) _state.SaveConfig(notifyChanged: false);
+        if (!_suspendPersist) _state.CommitConfig(AppStateChange.None);
     }
 
     partial void OnOutputDirChanged(string value)
     {
         _config.Paths.OutputDir = value;
-        if (!_suspendPersist) _state.SaveConfig(notifyChanged: false);
+        if (!_suspendPersist) _state.CommitConfig(AppStateChange.None);
         
         if (!_suspendPersist) RefreshPlanTarget();
     }
@@ -294,7 +294,7 @@ public partial class WorkbenchViewModel : ViewModelBase
     partial void OnPendingDirChanged(string value)
     {
         _config.Paths.PendingDir = value;
-        if (!_suspendPersist) _state.SaveConfig(notifyChanged: false);
+        if (!_suspendPersist) _state.CommitConfig(AppStateChange.None);
     }
 
     [RelayCommand]
@@ -439,7 +439,7 @@ public partial class WorkbenchViewModel : ViewModelBase
 
         try
         {
-            _state.SaveConfig(notifyChanged: false);
+            _state.CommitConfig(AppStateChange.None);
             var progress = CreateExecuteProgress();
             var result = _jobHost is not null
                 ? await _jobHost.ExecuteAsync(_session, progress)

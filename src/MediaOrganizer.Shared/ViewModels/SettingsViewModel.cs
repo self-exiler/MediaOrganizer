@@ -249,14 +249,12 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     private void Initialize()
     {
-        _persistCts?.Cancel();
-        _persistCts = null;
         ResetConfigToDefaults(_config);
         MergeBuiltinPatterns();
         LoadFromConfig();
         _applyTheme?.Invoke(_config.General.Theme);
         RefreshExtractors();
-        _state.SaveAll();
+        _state.CommitAll();
         SaveHint = "已恢复默认配置与内置文件名模式";
     }
 
@@ -371,8 +369,7 @@ public partial class SettingsViewModel : ViewModelBase
             _config.Paths.OutputNetworkProfile = "";
         RefreshNetworkProfiles();
         NetworkHint = $"已删除「{vm.Source.Name}」";
-        _state.SaveConfig(notifyChanged: false);
-        _state.NotifyChanged();
+        _state.CommitConfig(AppStateChange.Changed);
     }
 
     [RelayCommand]
@@ -386,7 +383,7 @@ public partial class SettingsViewModel : ViewModelBase
             && saved.Address == profile.Address && saved.Username == profile.Username && saved.Password == profile.Password)
         {
             saved.LastVerifiedAt = DateTimeOffset.Now;
-            _state.SaveConfig(notifyChanged: false);
+            _state.CommitConfig(AppStateChange.None);
             RefreshNetworkProfiles();
         }
     }
@@ -400,7 +397,7 @@ public partial class SettingsViewModel : ViewModelBase
         if (ok)
         {
             vm.Source.LastVerifiedAt = DateTimeOffset.Now;
-            _state.SaveConfig(notifyChanged: false);
+            _state.CommitConfig(AppStateChange.None);
             RefreshNetworkProfiles();
         }
     }
@@ -467,8 +464,7 @@ public partial class SettingsViewModel : ViewModelBase
         EditPassword = "";
         _editingProfile = null;
         NetworkHint = $"已保存「{profile.Name}」；可在工作台选择该网络目标";
-        _state.SaveConfig(notifyChanged: false);
-        _state.NotifyChanged();
+        _state.CommitConfig(AppStateChange.Changed);
     }
 
     [RelayCommand]
@@ -559,7 +555,7 @@ public partial class SettingsViewModel : ViewModelBase
         if (sender is not PatternSettingVM vm) return;
         PatternSummary = $"{_patterns.Count} 条 · {_patterns.Count(p => p.Enabled)} 启用";
         
-        _state.SavePatterns();
+        _state.CommitPatterns();
         SaveHint = $"「{vm.Name}」启用状态已保存";
     }
 
@@ -569,14 +565,14 @@ public partial class SettingsViewModel : ViewModelBase
         _patterns.RemoveAll(p => p.Name == vm.Name);
         RefreshPatterns();
         SaveHint = $"已删除「{vm.Name}」并保存";
-        _state.SavePatterns();
+        _state.CommitPatterns();
     }
 
     [RelayCommand]
     private void RestoreDefaultPatterns()
     {
         MergeBuiltinPatterns();
-        _state.SavePatterns();
+        _state.CommitPatterns();
         SaveHint = "已恢复全部内置模式并保存";
     }
 
@@ -595,45 +591,19 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     private void OpenMagicTools() => NavigateToMagic?.Invoke();
 
-    private CancellationTokenSource? _persistCts;
     private string _pendingHint = "";
 
     
     private void Persist(string hint, bool invalidateAnalysis = false)
     {
-        if (invalidateAnalysis) _state.NotifyChainChanged();
-        _persistCts?.Cancel();
-        _persistCts = new CancellationTokenSource();
         _pendingHint = hint;
         SaveHint = "正在保存设置…";
-        _ = PersistAfterDelayAsync(_persistCts);
+        _state.ScheduleConfigSave(
+            error => SaveHint = error is null ? _pendingHint : $"设置保存失败：{error.Message}",
+            invalidateChain: invalidateAnalysis);
     }
 
-    private async Task PersistAfterDelayAsync(CancellationTokenSource pending)
-    {
-        using (pending)
-        {
-            try { await Task.Delay(300, pending.Token); }
-            catch (OperationCanceledException) { return; }
-            if (ReferenceEquals(pending, _persistCts)) FlushPendingConfig();
-        }
-    }
-
-    public void FlushPendingConfig()
-    {
-        if (_persistCts is null) return;
-        _persistCts.Cancel();
-        _persistCts = null;
-        try
-        {
-            _state.SaveConfig(notifyChanged: false);
-            SaveHint = _pendingHint;
-        }
-        catch (Exception ex)
-        {
-            SaveHint = $"设置保存失败：{ex.Message}";
-        }
-    }
+    public void FlushPendingConfig() => _state.FlushPendingConfigSave();
 
     private void OnExtractorChanged(object? sender, PropertyChangedEventArgs e)
     {
