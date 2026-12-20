@@ -486,7 +486,7 @@ public partial class MagicToolsViewModel : ViewModelBase
             Weight = 1.0,
             Builtin = false
         });
-        _state.SavePatterns(); 
+        _state.CommitPatterns();
         SaveHint = $"已保存「{PatternName}」到 patterns.json";
     }
 }

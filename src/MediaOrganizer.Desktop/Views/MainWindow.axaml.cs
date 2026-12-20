@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using MediaOrganizer.Core.Configuration;
 
 namespace MediaOrganizer.Desktop.Views;
@@ -8,6 +10,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        PropertyChanged += OnWindowPropertyChanged;
+        UpdateMaximizeButtonState();
     }
 
     
@@ -23,4 +27,30 @@ public partial class MainWindow : Window
             Height = h;
         }
     }
+
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == WindowStateProperty)
+            UpdateMaximizeButtonState();
+    }
+
+    private void UpdateMaximizeButtonState()
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        MaximizeIcon.IsVisible = !maximized;
+        RestoreIcon.IsVisible = maximized;
+        MaximizeButton.IsVisible = CanMaximize;
+    }
+
+    private void OnMinimizeClick(object? sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void OnMaximizeClick(object? sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 }
